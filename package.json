@@ -1,0 +1,8 @@
+{
+  "name": "voltark",
+  "version": "1.0.0",
+  "description": "E-bus fleets that evacuate before a cyclone and power shelters after it: a browser simulator and planning model.",
+  "license": "MIT",
+  "private": true,
+  "scripts": { "test": "node --test test/" }
+}

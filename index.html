@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoltArk</title>
+<meta name="claude:search" content="VoltArk is an interactive cyclone and flood simulator for a coastal city in which one electric bus fleet first evacuates people without cars, racing a forecast flood clock, then parks at shelters and critical sites to power them from its batteries. You play the storm hour by hour on a map, compare three dispatch strategies, and move an energy-reserve dial to see how many people are evacuated against how much essential power is kept on. Dark night-storm map with blue flood water, red closed roads and glowing powered shelters.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band">
+  <div class="wrap head">
+    <div class="brand">
+      <h1>VoltArk</h1>
+      <p class="lede">One electric bus fleet, two jobs: evacuate people without cars before the flood, then keep shelters, clinics, water pumps and phone towers powered after the storm.</p>
+    </div>
+    <div class="headbtns">
+      <button id="tourBtn" class="primary" type="button">Play the 5-minute tour</button>
+      <label class="check"><input id="voice" type="checkbox"> Narrate with voice</label>
+    </div>
+  </div>
+  <div class="wrap figs" id="figs" aria-live="polite"></div>
+</header>
+
+<main>
+  <section class="wrap stage" id="stage">
+    <div class="mapbox">
+      <canvas id="map" aria-label="Map of the simulated city during the storm"></canvas>
+      <div class="clock" id="clock"></div>
+      <div class="badges" id="badges"></div>
+      <div class="tip" id="tip" hidden></div>
+      <div class="caption" id="caption" hidden></div>
+      <div class="busy" id="busy">Simulating 96 hours of storm for three strategies…</div>
+    </div>
+    <aside class="side">
+      <div class="seg" role="tablist" aria-label="Strategy" id="seg"></div>
+      <p class="blurb" id="blurb"></p>
+      <div class="transport">
+        <button id="play" type="button" aria-label="Play">Play</button>
+        <select id="speed" aria-label="Playback speed">
+          <option value="1">1 h / s</option>
+          <option value="2" selected>2 h / s</option>
+          <option value="4">4 h / s</option>
+          <option value="8">8 h / s</option>
+        </select>
+      </div>
+      <input id="scrub" type="range" min="0" max="96" step="0.0833333" value="0" aria-label="Time since evacuation order (hours)">
+      <div class="marks"><span>Order</span><span>Grid off</span><span>Landfall</span><span>Day 3</span><span>Day 4</span><span>Day 5</span></div>
+      <div class="live" id="live"></div>
+      <div class="fleet" id="fleet"></div>
+    </aside>
+  </section>
+
+  <section class="wrap sec" id="compare">
+    <h2>Same storm, three plans: VoltArk gets nearly everyone out and still keeps critical sites powered</h2>
+    <div class="cmp" id="cmp"></div>
+  </section>
+
+  <section class="wrap sec" id="frontier">
+    <h2>How much battery to hold back? The dial trades a handful of evacuees for days of power</h2>
+    <p class="note">Each point is a full 96-hour run with VoltArk's dispatcher. The ring marks the reserve currently chosen in "Your city" below.</p>
+    <div class="duo">
+      <figure><figcaption>People evacuated</figcaption><svg id="fr1" class="chart" role="img" aria-label="People evacuated against energy reserve"></svg></figure>
+      <figure><figcaption>Essential load powered during the 72-hour outage</figcaption><svg id="fr2" class="chart" role="img" aria-label="Essential load powered against energy reserve"></svg></figure>
+    </div>
+  </section>
+
+  <section class="wrap sec" id="timeline">
+    <h2>Hour by hour: evacuation races the water, then the fleet becomes the city's backup grid</h2>
+    <div class="duo">
+      <figure><figcaption>People delivered to shelters</figcaption><svg id="tl1" class="chart" role="img" aria-label="Cumulative evacuees by strategy"></svg></figure>
+      <figure><figcaption>Essential load: needed vs supplied by VoltArk buses (kW)</figcaption><svg id="tl2" class="chart" role="img" aria-label="Essential power demand and supply"></svg></figure>
+    </div>
+  </section>
+
+  <section class="band2">
+    <div class="wrap sec" id="how">
+      <h2>How VoltArk works</h2>
+      <ol class="steps">
+        <li><h3>Flood clock</h3><p>The flood forecast is turned into a closing time for every road: the moment water passes 30 cm, the deepest a bus can safely wade. Routes are only planned on roads that stay open for the trip plus a 45-minute safety margin.</p></li>
+        <li><h3>Evacuate</h3><p>Buses go first to the stops whose clock runs out first, fill up, and board wheelchair users and older people first using the low-floor ramps. Every trip must finish before gale-force winds stop all driving.</p></li>
+        <li><h3>Hold back</h3><p>A share of every battery is reserved for the outage. The planner sees exactly what that reserve costs in evacuees, and what it buys in power.</p></li>
+        <li><h3>Energize</h3><p>Before the winds arrive, buses park at shelters, health centres, water pumps and telecom towers and export power through a bidirectional charger or an on-board inverter. Essential loads come first; fans run only on surplus.</p></li>
+        <li><h3>Relay</h3><p>When a bus runs low and roads reopen, it drives to a solar depot, recharges in daylight and returns to whichever site is darkest.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="wrap sec" id="city">
+    <h2>Your city: change the fleet, the storm and the policy, then re-run</h2>
+    <form id="form" class="form"></form>
+    <div class="formbtns">
+      <button id="run" class="primary" type="button">Re-run the storm</button>
+      <button id="reset" type="button">Reset to the case study</button>
+      <span id="runmsg" class="note"></span>
+    </div>
+  </section>
+
+  <section class="wrap sec" id="cost">
+    <h2>What it takes: no new vehicles, a kit per bus, a socket per site and solar on depot roofs</h2>
+    <div class="costgrid">
+      <div class="scroll"><table class="cost" id="costtab"></table></div>
+      <div class="costside" id="costside"></div>
+    </div>
+    <p class="note">Planning estimates in Indian rupees for a pilot of this size. Replace them with local quotes. Solar savings assume 4.5 kWh per kWp per day and ₹7 per kWh of grid electricity avoided.</p>
+  </section>
+
+  <section class="wrap sec" id="limits">
+    <h2>What this model is, and is not</h2>
+    <ul class="limits">
+      <li>The city, its 767,000 residents and the storm are synthetic, built to resemble a low-lying coastal city on the Bay of Bengal. Results show how the method behaves, not forecasts for a real place.</li>
+      <li>Flooding is a screening-level model (storm surge, river rise and rain ponding over a terrain surface). In practice VoltArk reads depth grids from a hydraulic model or the national flood forecast.</li>
+      <li>Road speeds, boarding times, readiness of evacuees and loads are stated assumptions you can change. Each run is deterministic, so every number on this page can be reproduced.</li>
+      <li>Bus export power assumes bidirectional DC charging (ISO 15118-20) or an on-board export inverter; not every bus on the market has this today.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="band foot">
+  <div class="wrap">VoltArk, an entry to the 2027 WFEO Hackathon on Sustainable Transport Engineering (Challenge 4: Resilient Urban and Territorial Transport Systems). Open source, runs entirely in the browser.</div>
+</footer>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
