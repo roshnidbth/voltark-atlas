@@ -493,7 +493,16 @@
 
   const ro = new ResizeObserver(() => { layout(); if (runs) { renderFrontier(); renderTimeline(); } });
   ro.observe($('#map'));
+  // #at-<minutes>-<strategy>[-<section>] opens a given moment (used for the report figures)
+  function fromHash() {
+    const m = /^#at-(\d+)-(usual|clock|voltark)(?:-([a-z]+))?$/.exec(location.hash);
+    if (!m || !runs) return;
+    t = Math.min(96, Number(m[1]) / 60); setStrat(m[2]); dirty = true;
+    if (m[3] === 'shot') { document.body.classList.add('shot'); layout(); }
+    else if (m[3]) { const el = document.getElementById(m[3]); if (el) el.scrollIntoView(); }
+  }
+  addEventListener('hashchange', fromHash);
   setStrat(strat);
-  compute();
+  compute(fromHash);
   requestAnimationFrame(loop);
 }

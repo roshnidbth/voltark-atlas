@@ -104,3 +104,4 @@ pre,.scroll{overflow-x:auto}
 @media (max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}.costgrid{grid-template-columns:minmax(0,1fr)}.mapbox{aspect-ratio:1.2}}
 @media (max-width:600px){.row{grid-template-columns:6.5em minmax(0,1fr) 4.6em}.mapbox{aspect-ratio:.95;min-height:340px}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+body.shot>header,body.shot>footer,body.shot main>section:not(#stage),body.shot .band2{display:none}body.shot .stage{padding:12px 16px}
