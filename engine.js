@@ -36,6 +36,7 @@
     wadeLimit: 0.30,        // m, deepest water a bus may drive through
     forecastError: 0,       // the real flood is (1 + error) x the forecast
     safetyMargin: 0.75,     // h, the planner leaves a road this long before its forecast closure
+    assimilate: true,       // planners rescale the flood clock when tide and river gauges run above the forecast
     // people
     needShare: 0.10,        // residents of the evacuation zone who need a bus
     vulnerableShare: 0.18,  // of those: older people, wheelchair users, people with disabilities
@@ -45,9 +46,11 @@
     buses: 24, busCapacity: 70, batteryKWh: 250, kwhPerKm: 1.25, startSoC: 0.9,
     socFloor: 0.10, exportKW: 40, chargerKW: 60, depotChargers: 10, mobilise: 1.5,
     // VoltArk policy
-    reserve: 0.25,          // share of each battery held back for shelter power
+    reserve: 0,             // hard reserve held back for shelter power; 0 = lives first (evacuation may use every kWh)
     // solar relay hub
     pvKWp: 1200, pvDerate: 0.62, hubChargers: 6,
+    depotStoreKWh: 1000,    // second-life battery bank at each depot (retired bus packs), full when the grid goes off
+    storeKW: 300, storeEff: 0.92,
     inverterEff: 0.93,
     // comparison
     dieselLPerKWh: 0.30, co2PerL: 2.68,
@@ -73,7 +76,7 @@
     },
     voltark: {
       key: 'voltark', label: 'VoltArk',
-      blurb: 'Flood-clock evacuation with part of every battery held back, then buses park at shelters and critical sites and power them, recharging at a solar hub.',
+      blurb: 'Lives first: flood-clock evacuation that may use every kWh it needs. Each bus with nothing left to evacuate then parks at a shelter or critical site and powers it, recharging from depot solar.',
       plan: true, power: true, reserve: null, // null: use P.reserve
     },
   };
@@ -255,6 +258,20 @@
     return out;
   }
 
+  // Shelters, depots and critical sites are fixed infrastructure: they are placed on ground the
+  // design storm keeps dry, and stay put whatever storm is simulated.
+  let designCache = null;
+  function designPeak(P) {
+    const key = [P.seed, P.gridW, P.gridH, P.spacing].join('|');
+    if (designCache && designCache.key === key) return designCache.peak;
+    const Pd = Object.assign({}, DEFAULTS, { seed: P.seed, gridW: P.gridW, gridH: P.gridH, spacing: P.spacing });
+    const city = buildCity(Pd); const f = buildFlood(Pd, city, 1);
+    const N = city.nodes.length, peak = new Float32Array(N);
+    for (let i = 0; i < N; i++) for (let k = 0; k < f.steps; k++) { const d = f.depth[i * f.steps + k]; if (d > peak[i]) peak[i] = d; }
+    designCache = { key, peak };
+    return peak;
+  }
+
   const WORLD_KEYS = ['seed', 'gridW', 'gridH', 'spacing', 'horizon', 'landfall', 'surgePeak', 'surgeRise', 'surgeFall', 'coastDecay',
     'riverPeak', 'riverPeakTime', 'riverRise', 'riverFall', 'pondPeak', 'pondStart', 'pondPeakTime', 'pondFall', 'wadeLimit',
     'forecastError', 'needShare', 'vulnerableShare'];
@@ -272,22 +289,24 @@
     const N = city.nodes.length;
     for (const n of city.nodes) n.__nodes = city.nodes;
     // forecast peak depth and first closure per node
-    const peakF = new Float32Array(N), cutF = new Float64Array(N).fill(Infinity), peakA = new Float32Array(N);
+    const peakF = new Float32Array(N), cutF = new Float64Array(N).fill(Infinity), peakA = new Float32Array(N), cutA = new Float64Array(N).fill(Infinity);
     for (let i = 0; i < N; i++) {
       for (let s = 0; s < steps; s++) {
         const d = fc.depth[i * steps + s];
         if (d > peakF[i]) peakF[i] = d;
         if (d > P.wadeLimit && cutF[i] === Infinity) cutF[i] = s * FS;
         const da = ac.depth[i * steps + s]; if (da > peakA[i]) peakA[i] = da;
+        if (da > P.wadeLimit && cutA[i] === Infinity) cutA[i] = s * FS;
       }
     }
-    // sites on ground the forecast keeps dry
-    const dry = city.nodes.filter((n) => peakF[n.id] < 0.05);
+    // sites on ground the design storm keeps dry
+    const dPeak = designPeak(P);
+    const dry = city.nodes.filter((n) => dPeak[n.id] < 0.05);
     const taken = new Set();
     const depotA = dry.filter((n) => n.dc > 1500 && n.dc < 2300 && n.side === 0).sort((a, b) => Math.abs(a.x - city.widthM * 0.3) - Math.abs(b.x - city.widthM * 0.3))[0];
     const depotB = dry.filter((n) => n.dc > 3600 && n.side === 1 && n.dr > 900).sort((a, b) => Math.abs(a.x - city.widthM * 0.8) - Math.abs(b.x - city.widthM * 0.8))[0];
     taken.add(depotA.id); taken.add(depotB.id);
-    const depots = [{ id: 0, node: depotA.id, name: 'Depot A (solar)', pvShare: 0.35 }, { id: 1, node: depotB.id, name: 'Depot B (solar)', pvShare: 0.65 }];
+    const depots = [{ id: 0, node: depotA.id, name: 'Depot A', pvShare: 0.35 }, { id: 1, node: depotB.id, name: 'Depot B', pvShare: 0.65 }];
     const sites = [];
     const addSites = (type, list) => list.forEach((n, i) => {
       const T = SITE_TYPES[type];
@@ -311,7 +330,8 @@
       if (inZone) {
         const need = Math.round(pop * P.needShare);
         const needV = Math.round(need * P.vulnerableShare * (0.8 + 0.4 * rng()));
-        stops.push({ id: stops.length, node: n.id, need, needV });
+        const area = n.dc < 900 ? 'coast' : n.dr < 650 ? 'river' : 'lowland';
+        stops.push({ id: stops.length, node: n.id, need, needV, area });
       }
     }
     // static time to the nearest shelter (hours at free flow), for fast candidate scoring
@@ -328,7 +348,18 @@
         }
       }
     }
-    const W = { P, city, fc, ac, steps, peakF, peakA, cutF, sites, siteAt, stops, depots, nearShelterH };
+    // gauges: the tide gauge sits at the coast, the river gauge on the bank nearest the channel
+    const gauges = { coast: city.nodes.reduce((a, n) => (n.dc < a.dc ? n : a)).id, river: city.nodes.reduce((a, n) => (n.dr < a.dr ? n : a)).id };
+    const levels = new Map([[1, { fc, cutF }]]);
+    const level = (m) => {
+      if (!levels.has(m)) {
+        const f = buildFlood(P, city, m); const cut = new Float64Array(N).fill(Infinity);
+        for (let i = 0; i < N; i++) for (let k = 0; k < steps; k++) if (f.depth[i * steps + k] > P.wadeLimit) { cut[i] = k * FS; break; }
+        levels.set(m, { fc: f, cutF: cut });
+      }
+      return levels.get(m);
+    };
+    const W = { P, city, fc, ac, steps, peakF, peakA, cutF, cutA, sites, siteAt, stops, depots, nearShelterH, gauges, level };
     worldCache = { key, W };
     return W;
   }
@@ -410,25 +441,31 @@
   }
 
   function simulate(P0, stratKey) {
-    const W = buildWorld(P0);
     const P = Object.assign({}, DEFAULTS, P0);
+    const W = Object.assign({}, buildWorld(P), { P }); // timeline settings of this run, hazards of the cached world
     const strat = STRATEGIES[stratKey];
     const reserveShare = strat.reserve === null ? P.reserve : strat.reserve;
     const cap = P.busCapacity, full = P.batteryKWh, floorKWh = P.socFloor * full, reserveKWh = reserveShare * full;
     const margin = strat.plan ? P.safetyMargin : 0;
     const city = W.city;
-    const stops = W.stops.map((s) => Object.assign({}, s, { boarded: 0, boardedV: 0, claimed: 0 }));
+    const stops = W.stops.map((s) => Object.assign({}, s, { boarded: 0, boardedV: 0, claimed: 0, trapped: 0 }));
     const sites = W.sites.map((s) => Object.assign({}, s, { occ: 0, reserved: 0, essDem: 0, essSrv: 0, fullDem: 0, fullSrv: 0, firstPower: Infinity }));
     const shelters = sites.filter((s) => s.type === 'shelter');
+    const store = W.depots.map(() => P.depotStoreKWh);  // second-life bank state per depot
     const stopAt = new Int32Array(city.nodes.length).fill(-1); stops.forEach((s) => { stopAt[s.node] = s.id; });
     const buses = [];
     for (let i = 0; i < P.buses; i++) {
       const d = W.depots[i % 2];
       const n = city.nodes[d.node];
       buses.push({ id: i, node: d.node, x: n.x, y: n.y, home: d.id, soc: P.startSoC * full, state: ST.WAIT, path: null, k: 0, checked: false,
-        purpose: '', target: -1, duty: -1, hub: -1, load: 0, loadV: 0, claim: 0, until: P.mobilise + (i % 4) * 0.25, site: -1, km: 0, evacKWh: 0, storm: 0, trapped: 0, done: false });
+        purpose: '', target: -1, duty: -1, hub: -1, load: 0, loadV: 0, claim: 0, until: P.mobilise + (i % 4) * 0.25, site: -1, km: 0, evacKWh: 0, storm: 0, trapped: 0, done: false,
+        trips: [], log: [] });
     }
-    const K = { evacuated: 0, evacuatedV: 0, trapped: 0, stranded: 0, storm: 0, lastDrop: 0, busKm: 0, evacKWh: 0, hubKWh: 0, gridKWh: 0, pvKWh: 0, events: [] };
+    const K = { evacuated: 0, evacuatedV: 0, trapped: 0, trappedV: 0, stranded: 0, storm: 0, lastDrop: 0, busKm: 0, evacKWh: 0, hubKWh: 0, gridKWh: 0, solarKWh: 0,
+      driveEvac: 0, driveRelay: 0, exportDraw: 0, deficit: 0, peakExportKW: 0, events: [] };
+    K.startKWh = buses.reduce((a, b) => a + b.soc, 0);
+    K.level = 1;
+    const note = (b, t, kind, extra) => { if (b.log.length < 200) b.log.push(Object.assign({ t, kind }, extra)); };
     const frames = [], series = [];
     const log = (t, text) => { if (K.events.length < 400) K.events.push({ t, text }); };
     const needTotal = stops.reduce((a, s) => a + s.need, 0), needV = stops.reduce((a, s) => a + s.needV, 0);
@@ -438,6 +475,7 @@
     const avail = (s, t) => Math.max(0, Math.floor(s.need * readyShare(P, t)) - s.boarded);
     const availV = (s, t) => Math.max(0, Math.floor(s.needV * readyShare(P, t)) - s.boardedV);
     const shelterRoom = (sh) => sh.cap - sh.occ - sh.reserved;
+    const overflowRoom = (sh) => Math.floor(sh.cap * 1.25) - sh.occ - sh.reserved; // crowded, but nobody is turned away
 
     function go(b, path, purpose, target, t) {
       b.path = path; b.k = 0; b.checked = false; b.purpose = purpose; b.target = target; b.state = ST.MOVE;
@@ -449,8 +487,10 @@
     }
     function routeToShelter(b, t, n) {
       const ok = (u) => { const s = W.siteAt[u]; return s >= 0 && sites[s].type === 'shelter' && shelterRoom(sites[s]) >= n; };
+      const over = (u) => { const s = W.siteAt[u]; return s >= 0 && sites[s].type === 'shelter' && overflowRoom(sites[s]) >= n; };
       let res = search(W, b.node, t, strat.plan, margin, ok);
-      if (res.hit < 0 && strat.plan) res = search(W, b.node, t, false, 0, ok); // no safe route left: take any open road
+      if (res.hit < 0) res = search(W, b.node, t, strat.plan, margin, over);      // every shelter full: overflow
+      if (res.hit < 0 && strat.plan) res = search(W, b.node, t, false, 0, over); // no safe route left: take any open road
       return res.hit >= 0 ? { path: pathTo(W, res, res.hit), site: W.siteAt[res.hit] } : null;
     }
     function goHome(b, t) {
@@ -485,7 +525,7 @@
       }
       if (!best) {
         const here = W.siteAt[b.node];
-        if (here >= 0) { b.site = here; b.state = ST.POWER; return true; }
+        if (here >= 0) { b.site = here; b.state = ST.POWER; note(b, t, 'power', { site: here }); return true; }
         return false;
       }
       b.site = best.id;
@@ -502,8 +542,8 @@
         const target = city.nodes[s.node];
         let best = null, bd = Infinity;
         for (const b of buses) {
-          if (b.done || b.load > 0 || b.duty >= 0 || b.soc < floorKWh + 0.9 * reserveKWh + 20) continue;
-          if (!(b.state === ST.WAIT || b.state === ST.UNLOAD || b.state === ST.CHARGE)) continue;
+          if (b.done || b.load > 0 || b.duty >= 0 || !b.idle || b.soc < floorKWh + 0.9 * reserveKWh + 20) continue; // lives first: only buses with no trip left
+          if (!(b.state === ST.WAIT || b.state === ST.CHARGE)) continue;
           const n = city.nodes[b.node]; const d = Math.hypot(n.x - target.x, n.y - target.y);
           if (d < bd) { bd = d; best = b; }
         }
@@ -529,7 +569,7 @@
     }
 
     function dispatchPlanned(b, t) {
-      const tEnd = P.windStop - 0.2;
+      const tEnd = P.windStop - 0.3; // every trip must be finished 18 minutes before the gale
       const res = search(W, b.node, t, true, margin, null);
       const cands = [];
       for (const s of stops) {
@@ -553,19 +593,19 @@
       for (const c of fits.slice(0, 6)) {
         const nv = Math.min(availV(c.s, c.ta), c.n);
         const tb = c.ta + ((c.n - nv) * P.boardSec + nv * P.boardSecVuln) / 3600;
-        const r2 = search(W, c.s.node, tb, true, margin, (u) => { const k = W.siteAt[u]; return k >= 0 && sites[k].type === 'shelter' && shelterRoom(sites[k]) >= c.n; });
+        const r2 = search(W, c.s.node, tb, true, margin, (u) => { const k = W.siteAt[u]; return k >= 0 && sites[k].type === 'shelter' && overflowRoom(sites[k]) >= c.n; });
         if (r2.hit < 0 || r2.arr[r2.hit] > tEnd) continue;
         const p1 = pathTo(W, res, c.s.node), p2 = pathTo(W, r2, r2.hit);
         const kwh = (pathKm(W, p1) + pathKm(W, p2) * 1.12) * P.kwhPerKm;
         if (b.soc - kwh < floorKWh + reserveKWh) { energyBound = true; continue; }
-        c.s.claimed += c.n; b.claim = c.n;
+        c.s.claimed += c.n; b.claim = c.n; b.idle = false;
         go(b, p1, 'pickup', c.s.id, t);
         return;
       }
       const future = stops.some((s) => isFinite(res.arr[s.node]) && res.arr[s.node] < tEnd - 0.5 && s.need * readyShare(P, tEnd) - s.boarded - s.claimed >= 1);
       // nothing to do right now: top up while the grid is still on, otherwise wait for more people to be ready
       if (future && gridUp(t) && t < P.gridFail - 0.4 && b.soc < 0.95 * full && goCharge(b, t)) return;
-      if (future && t < tEnd - 0.75 && !(energyBound && !fits.length)) { b.until = t + 1 / 6; return; }
+      if (future && t < tEnd - 0.75 && !(energyBound && !fits.length)) { b.until = t + 1 / 6; b.idle = true; return; }
       endEvacuation(b, t);
     }
 
@@ -640,6 +680,7 @@
         else { n = Math.min(a, room); nv = a > 0 ? Math.min(av, Math.round(n * av / a)) : 0; }
         nv = Math.min(nv, n);
         s.boarded += n; s.boardedV += nv; b.load += n; b.loadV += nv;
+        if (n > 0) b.trips.push({ stop: s.id, tPick: t, n, nv, shelter: -1, tLeave: null, tDrop: null });
         b.state = ST.BOARD; b.until = t + ((n - nv) * P.boardSec + nv * P.boardSecVuln) / 3600;
         return;
       }
@@ -647,25 +688,30 @@
         const sh = sites[b.target];
         sh.reserved -= b.load; sh.occ += b.load;
         K.evacuated += b.load; K.evacuatedV += b.loadV; K.lastDrop = t;
+        const tr = b.trips[b.trips.length - 1]; if (tr && tr.tDrop === null) { tr.tDrop = t; tr.shelter = sh.id; }
         b.state = ST.UNLOAD; b.until = t + (4 * 60 + b.loadV * 20) / 3600; b.load = 0; b.loadV = 0;
         return;
       }
-      if (p === 'depot') { b.state = gridUp(t) ? ST.CHARGE : ST.PARK; return; }
-      if (p === 'charge') { b.state = ST.CHARGE; b.chargeUntil = t + 0.5; return; }
-      if (p === 'site') { b.state = ST.POWER; return; }
-      if (p === 'hub') { b.state = ST.HUB; b.hub = b.target; return; }
+      if (p === 'depot') { b.state = gridUp(t) ? ST.CHARGE : ST.PARK; note(b, t, 'depot', { depot: b.target }); return; }
+      if (p === 'charge') { b.state = ST.CHARGE; b.chargeUntil = t + 0.5; note(b, t, 'charge', { depot: b.target }); return; }
+      if (p === 'site') { b.state = ST.POWER; note(b, t, 'power', { site: b.target }); return; }
+      if (p === 'hub') { b.state = ST.HUB; b.hub = b.target; note(b, t, 'hub', { depot: b.target }); return; }
       b.state = ST.WAIT;
     }
 
     function afterBoard(b, t) {
       if (b.load === 0) { b.state = ST.WAIT; return; }
       const r = routeToShelter(b, t, b.load);
+      const tr = b.trips[b.trips.length - 1];
       if (!r) {
-        b.state = ST.STRANDED; K.trapped += b.load; K.stranded++; b.trapped = b.load;
+        b.state = ST.STRANDED; K.trapped += b.load; K.trappedV += b.loadV; K.stranded++; b.trapped = b.load;
+        if (tr) { tr.trapped = true; stops[tr.stop].trapped += b.load; }
+        note(b, t, 'trapped', { n: b.load });
         log(t, `Bus ${b.id + 1} cut off with ${b.load} passengers`);
         return;
       }
       sites[r.site].reserved += b.load;
+      if (tr && tr.tLeave === null) { tr.tLeave = t; tr.shelter = r.site; }
       go(b, r.path, 'dropoff', r.site, t);
     }
 
@@ -701,9 +747,13 @@
         const E = city.edges[nx.e];
         const kwh = E.len / 1000 * P.kwhPerKm * (1 + 0.12 * b.load / cap);
         b.soc -= kwh; b.km += E.len / 1000;
-        if (t < P.windResume) b.evacKWh += kwh;
+        if (t < P.windResume) { b.evacKWh += kwh; K.driveEvac += kwh; } else K.driveRelay += kwh;
         b.k++; b.node = nx.n; b.checked = false;
-        if (b.soc <= 0) { b.soc = 0; b.state = ST.STRANDED; K.stranded++; K.trapped += b.load; b.trapped = b.load; log(t, `Bus ${b.id + 1} ran flat`); b.path = null; return; }
+        if (b.soc <= 0) {
+          K.deficit -= b.soc; b.soc = 0; b.state = ST.STRANDED; K.stranded++; K.trapped += b.load; K.trappedV += b.loadV; b.trapped = b.load;
+          const tr = b.trips[b.trips.length - 1]; if (tr && b.load > 0) { tr.trapped = true; stops[tr.stop].trapped += b.load; }
+          log(t, `Bus ${b.id + 1} ran flat`); b.path = null; return;
+        }
       }
       if (b.path && b.k === b.path.length - 1) arrive(b, t);
     }
@@ -740,18 +790,40 @@
       // solar hub charging (off-grid) for VoltArk buses
       for (const d of W.depots) {
         const atHub = buses.filter((b) => b.state === ST.HUB && b.hub === d.id);
+        const up = gridUp(t);
+        const pv = up ? 0 : solarKW(P, t) * d.pvShare;
+        const bank = store[d.id] > 0.5 ? Math.min(P.storeKW, store[d.id] * P.storeEff / DT) : 0;
+        let drawKW = 0;
+        if (atHub.length) {
+          const kw = up ? P.chargerKW * P.hubChargers : pv + bank;
+          const active = atHub.sort((a, b2) => a.soc - b2.soc).slice(0, P.hubChargers);
+          const each = Math.min(P.chargerKW, kw / active.length);
+          let added = 0;
+          for (const b of active) { const add = Math.min(each * DT * 0.95, full - b.soc); b.soc += add; added += add; }
+          K.hubKWh += added; drawKW = added / 0.95 / DT;
+          if (up) K.gridKWh += added;
+          else {
+            const fromPV = Math.min(pv, drawKW), fromBank = drawKW - fromPV;
+            K.solarKWh += added * (drawKW > 0 ? fromPV / drawKW : 0); K.storeKWh = (K.storeKWh || 0) + added * (drawKW > 0 ? fromBank / drawKW : 0);
+            store[d.id] = Math.max(0, store[d.id] - fromBank * DT / P.storeEff);
+          }
+        }
+        if (!up && P.depotStoreKWh > 0) { // solar the buses cannot take tops up the bank
+          const spare = Math.max(0, pv - drawKW);
+          const room = P.depotStoreKWh - store[d.id];
+          const inKWh = Math.min(spare, P.storeKW) * DT * P.storeEff;
+          store[d.id] += Math.min(room, inKWh); K.bankInKWh = (K.bankInKWh || 0) + Math.min(room, inKWh);
+        }
         if (!atHub.length) continue;
-        const kw = gridUp(t) ? P.chargerKW * P.hubChargers : solarKW(P, t) * d.pvShare;
-        const active = atHub.sort((a, b2) => a.soc - b2.soc).slice(0, P.hubChargers);
-        const each = Math.min(P.chargerKW, kw / active.length);
-        for (const b of active) { const add = Math.min(each * DT * 0.95, full - b.soc); b.soc += add; K.hubKWh += add; }
-        const sunLeft = solarKW(P, t + 1) > 1;
-        for (const b of atHub) if (b.soc >= 0.7 * full || (!sunLeft && !gridUp(t) && b.soc > 0.3 * full) || gridUp(t)) { b.state = ST.WAIT; b.until = t; }
+        const energyLeft = solarKW(P, t + 1) > 1 || store[d.id] > 20;
+        for (const b of atHub) if (b.soc >= 0.7 * full || (!energyLeft && !up && b.soc > 0.3 * full) || up) { b.state = ST.WAIT; b.until = t; }
       }
       // shelters and critical sites
+      let exportKW = 0;
       for (const s of sites) {
         const [ess, fullKW] = siteDemand(P, s, t);
         if (ess <= 0) continue;
+        if (W.ac.depth[s.node * W.steps + stepOf(W, t)] > 0.5) continue; // site itself flooded: out of service
         s.essDem += ess * DT; s.fullDem += fullKW * DT;
         const here = buses.filter((b) => b.state === ST.POWER && b.site === s.id && b.soc > floorKWh);
         if (!here.length) continue;
@@ -759,15 +831,29 @@
         const leftH = P.gridFail + P.outageHours - t;
         const target = stored > ess * leftH * 1.1 ? fullKW : ess; // fans only from surplus energy
         const served = Math.min(here.length * P.exportKW, target);
-        let need = served * DT / P.inverterEff;
+        let need = served * DT / P.inverterEff, drawn = 0;
         const list = here.sort((a, b2) => a.soc - b2.soc);
         for (let j = 0; j < list.length; j++) {
           const take = Math.min(need / (list.length - j), list[j].soc - floorKWh);
-          list[j].soc -= take; need -= take;
+          list[j].soc -= take; need -= take; drawn += take;
         }
-        const got = served - Math.max(0, need) * P.inverterEff / DT;
+        K.exportDraw += drawn;
+        const got = drawn * P.inverterEff / DT;
+        exportKW += got;
         s.essSrv += Math.min(got, ess) * DT; s.fullSrv += Math.max(0, got) * DT;
         if (got > 0 && s.firstPower === Infinity) s.firstPower = t;
+      }
+      if (exportKW > K.peakExportKW) K.peakExportKW = exportKW;
+      // planners read the tide and river gauges every 15 minutes and rescale the flood clock if the water runs high
+      if (strat.plan && P.assimilate && i % 15 === 0 && t < P.windStop) {
+        const f = hazards(P, t, 1), a = hazards(P, t, 1 + P.forecastError);
+        let ratio = 0;
+        for (let c = 0; c < 3; c++) if (f[c] > 0.25) ratio = Math.max(ratio, a[c] / f[c]);
+        const m = Math.min(1.5, Math.max(1, Math.ceil((ratio - 0.02) * 10) / 10));
+        if (ratio > 0 && m > K.level) {
+          const L = W.level(m); W.fc = L.fc; W.cutF = L.cutF; K.level = m;
+          log(t, `Gauges read ${Math.round((ratio - 1) * 100)}% above forecast: every route re-checked on a ${Math.round((m - 1) * 100)}% worse flood clock`);
+        }
       }
       // VoltArk: before the winds, send buses to the critical sites that have none
       if (strat.power && t >= P.windStop - 1.25 && t < P.windStop - 0.5 && i % 10 === 0) prePosition(t);
@@ -817,6 +903,24 @@
     const leftBehind = stops.reduce((a, s) => a + (s.need - s.boarded), 0) + K.trapped;
     const deepLeft = stops.reduce((a, s) => a + (W.peakA[s.node] > 0.5 ? s.need - s.boarded : 0), 0) + K.trapped;
     const essDem = sum((s) => s.essDem), essSrv = sum((s) => s.essSrv);
+    // Physical limit: people who were only ready to leave after their street flooded, or too late to reach
+    // a shelter before the gale, cannot be evacuated by any plan that keeps buses out of water and wind.
+    let limit = 0;
+    for (const s of stops) {
+      const tReach = Math.min(W.cutA[s.node], P.windStop - W.nearShelterH[s.node] / condition(P, P.windStop - 0.5));
+      limit += s.need - Math.min(s.need, Math.floor(s.need * readyShare(P, tReach)));
+    }
+    const areas = {};
+    for (const s of stops) {
+      const o = areas[s.area] || (areas[s.area] = { need: 0, left: 0, stops: 0 });
+      o.need += s.need; o.left += s.need - s.boarded + s.trapped; o.stops++;
+    }
+    const ledger = {
+      start: K.startKWh, grid: K.gridKWh, solar: K.solarKWh, bank: K.storeKWh || 0, bankIn: K.bankInKWh || 0,
+      driveEvac: K.driveEvac, driveRelay: K.driveRelay, delivered: K.exportDraw * P.inverterEff, losses: K.exportDraw * (1 - P.inverterEff),
+      end: buses.reduce((a, b) => a + b.soc, 0), deficit: K.deficit,
+    };
+    const trips = buses.reduce((a, b) => a + b.trips.length, 0);
     const kpi = {
       strategy: strat.key, reserve: reserveShare,
       needTotal, needV, evacuated: K.evacuated, evacuatedV: K.evacuatedV, leftBehind, deepLeft,
@@ -826,7 +930,10 @@
       fullDem: sum((s) => s.fullDem), fullSrv: sum((s) => s.fullSrv), hubKWh: K.hubKWh,
       byType, dieselL: essSrv * P.dieselLPerKWh, co2Kg: essSrv * P.dieselLPerKWh * P.co2PerL,
       shelterOcc: shelters.reduce((a, s) => a + s.occ, 0), shelterCap: shelters.reduce((a, s) => a + s.cap, 0),
+      overcrowded: shelters.reduce((a, s) => a + Math.max(0, s.occ - s.cap), 0),
+      leftV: needV - K.evacuatedV, trappedV: K.trappedV, limit, areas, ledger, trips, peakExportKW: K.peakExportKW, floodLevel: K.level,
     };
+    kpi.bankEnd = store.reduce((a, x) => a + x, 0);
     return { P, W, strat, kpi, frames, series, sites, stops, buses, events: K.events };
   }
 
@@ -851,10 +958,57 @@
     });
   }
 
+  // ---------- storms ----------
+  // Timeline offsets follow landfall, so every storm stays self-consistent.
+  function timeline(L) {
+    return { landfall: L, windStop: L - 4, gridFail: L - 6, windResume: L + 5, riverPeakTime: L + 12, pondStart: Math.max(3, L - 13), pondPeakTime: L + 2 };
+  }
+  const withHorizon = (p) => Object.assign(p, { horizon: Math.max(96, Math.ceil(((p.gridFail != null ? p.gridFail : DEFAULTS.gridFail) + (p.outageHours || DEFAULTS.outageHours) + 2) / 12) * 12) });
+  const STORMS = {
+    severe: { label: 'Severe cyclone (case study)', blurb: '3.8 m surge, landfall 22 h after the evacuation order, 72 h blackout.', p: {} },
+    super: { label: 'Super cyclone', blurb: '5.2 m surge rising faster, heavier rain and river flood, 96 h blackout.', p: withHorizon({ surgePeak: 5.2, surgeRise: 5, pondPeak: 0.9, riverPeak: 3.0, outageHours: 96 }) },
+    fast: { label: 'Fast storm, 16 h warning', blurb: 'Landfall only 16 h after the order: less time for people to get ready and for buses to cycle.', p: Object.assign(timeline(16), { readyMid: 5 }) },
+    river: { label: 'Monsoon river flood', blurb: 'Weak surge but the river rises 3.6 m before the gale and peaks soon after; 96 h blackout.', p: withHorizon({ surgePeak: 1.2, riverPeak: 3.6, riverPeakTime: 26, riverRise: 12, pondPeak: 1.0, outageHours: 96 }) },
+  };
+
+  // Latin-hypercube sample of plausible storms around the case study.
+  const STORM_DIMS = [['landfall', 16, 28], ['surgePeak', 2.5, 5.2], ['riverPeak', 1.5, 3.5], ['pondPeak', 0.4, 1.0],
+    ['forecastError', -0.1, 0.35], ['readyMid', 4, 8], ['outageHours', 48, 120], ['needShare', 0.08, 0.12]];
+  function sampleStorms(n, seed) {
+    const rng = mulberry32(seed || 2027);
+    const cols = STORM_DIMS.map(() => {
+      const a = Array.from({ length: n }, (_, i) => i);
+      for (let i = n - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const tmp = a[i]; a[i] = a[j]; a[j] = tmp; }
+      return a;
+    });
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const p = {};
+      STORM_DIMS.forEach(([k, lo, hi], d) => { p[k] = lo + (hi - lo) * (cols[d][i] + rng()) / n; });
+      p.landfall = Math.round(p.landfall * 4) / 4;
+      Object.assign(p, timeline(p.landfall));
+      for (const k of ['surgePeak', 'riverPeak', 'pondPeak', 'forecastError', 'readyMid']) p[k] = Math.round(p[k] * 100) / 100;
+      p.outageHours = Math.round(p.outageHours);
+      p.needShare = Math.round(p.needShare * 1000) / 1000;
+      out.push(withHorizon(p));
+    }
+    return out;
+  }
+  function ensemble(P, storms) {
+    return storms.map((st) => {
+      const q = Object.assign({}, P, st); const r = {};
+      for (const k of Object.keys(STRATEGIES)) {
+        const kp = simulate(q, k).kpi;
+        r[k] = { evac: kp.evacuated / kp.needTotal, left: kp.leftBehind, trapped: kp.busesStranded, trappedP: kp.trapped, storm: kp.stormBusH, cov: kp.essCoverage, limit: kp.limit, need: kp.needTotal };
+      }
+      return { storm: st, r };
+    });
+  }
+
   function depthAt(W, node, t, actual) {
     const f = actual === false ? W.fc : W.ac;
     return f.depth[node * W.steps + stepOf(W, t)];
   }
 
-  return { DEFAULTS, STRATEGIES, SITE_TYPES, ST, buildWorld, simulate, compare, frontier, depthAt, clockOf, closedNow, hazards, readyShare, solarKW, condition, DT, FS };
+  return { DEFAULTS, STRATEGIES, SITE_TYPES, STORMS, ST, buildWorld, simulate, compare, frontier, sampleStorms, ensemble, timeline, depthAt, clockOf, closedNow, hazards, readyShare, solarKW, condition, siteDemand, DT, FS };
 }));
