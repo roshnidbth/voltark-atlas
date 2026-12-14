@@ -1,0 +1,122 @@
+[
+ {
+  "id": "title",
+  "kind": "title",
+  "lines": [
+   "When a cyclone heads for a coastal city, two things go wrong at once.",
+   "People without cars must be moved before the water rises.",
+   "And after landfall, the power goes out for days, at the very shelters where those people wait.",
+   "VoltArk gives one electric bus fleet both jobs, without trading a single evacuee for power."
+  ]
+ },
+ {
+  "id": "city",
+  "kind": "map",
+  "strat": "voltark",
+  "t0": 8,
+  "t1": 15,
+  "lines": [
+   "This simulated coastal city has 767,000 people, a river and a low shoreline.",
+   "27,000 people in the flood zone have no way out except a bus.",
+   "VoltArk turns the flood forecast into a flood clock: the time each road will pass 30 centimetres of water, the deepest a bus can safely wade.",
+   "Orange roads close within two hours. Red roads are already under water.",
+   "Every 15 minutes, tide and river gauges correct the clock."
+  ]
+ },
+ {
+  "id": "usual",
+  "kind": "map",
+  "strat": "usual",
+  "t0": 11,
+  "t1": 18.6,
+  "lines": [
+   "First, business as usual.",
+   "Buses go to the nearest crowd, and drivers avoid only the water they can see.",
+   "The coastal streets that flood first are reached too late.",
+   "2,244 people are left behind, a bus is cut off with 68 passengers aboard, and buses are still driving when gale-force winds arrive."
+  ]
+ },
+ {
+  "id": "voltark",
+  "kind": "map",
+  "strat": "voltark",
+  "t0": 4,
+  "t1": 17.8,
+  "lines": [
+   "Now VoltArk, on the same storm with the same 24 buses.",
+   "Buses go first to the stops whose clock runs out first, and every trip is checked against the forecast with a safety margin.",
+   "Wheelchair users and older people board first, using the ramps of low-floor electric buses.",
+   "98.8 percent of people get out, and no bus is caught by water or wind."
+  ]
+ },
+ {
+  "id": "night",
+  "kind": "map",
+  "strat": "voltark",
+  "t0": 17.8,
+  "t1": 27,
+  "lines": [
+   "Lives come first, so evacuation may spend every kilowatt-hour it needs, and the buses reach the gale almost empty.",
+   "So each shelter keeps one retired bus battery, charged from the grid before the storm.",
+   "It carries the gale night, when nothing may drive."
+  ]
+ },
+ {
+  "id": "relay",
+  "kind": "map",
+  "strat": "voltark",
+  "t0": 27,
+  "t1": 84,
+  "lines": [
+   "When the wind drops, the buses become energy couriers.",
+   "They recharge at the depots from rooftop solar and second-life battery banks, then power whichever site is darkest.",
+   "Essential loads come first: medical fridges, lights, phone charging and water.",
+   "78 percent of essential load stays powered through a 72-hour blackout."
+  ]
+ },
+ {
+  "id": "storms",
+  "kind": "storms",
+  "lines": [
+   "One storm proves little, so we ran 60 different storms.",
+   "Business as usual trapped 213 buses, with nearly 11,000 people aboard.",
+   "VoltArk never trapped a bus, never drove in the gale, and evacuated more people in 58 of the 60 storms."
+  ]
+ },
+ {
+  "id": "equity",
+  "kind": "equity",
+  "lines": [
+   "It is also fairer.",
+   "Business as usual leaves 14 percent of the coastal settlements behind, the neighbourhoods that flood first.",
+   "VoltArk leaves under 2 percent."
+  ]
+ },
+ {
+  "id": "schedule",
+  "kind": "schedule",
+  "lines": [
+   "Every decision becomes an instruction: a schedule for every bus, a trip sheet for every driver, and a text message telling each stop when its bus will come."
+  ]
+ },
+ {
+  "id": "electrical",
+  "kind": "electrical",
+  "lines": [
+   "The hardware is simple and safe.",
+   "A 40 kilowatt bidirectional unit connects the bus to a weatherproof inlet above flood level.",
+   "An interlocked changeover switch means neither the bus nor the shelter battery can ever feed the dead grid and endanger line crews."
+  ]
+ },
+ {
+  "id": "close",
+  "kind": "close",
+  "lines": [
+   "There are no new vehicles to buy.",
+   "Everything storm-specific costs about 240 rupees per resident of the evacuation zone, and the depot solar pays for itself in three and a half years.",
+   "India alone is adding 10,000 electric buses.",
+   "Each one could be a lifeboat before the storm, and a power station after it.",
+   "VoltArk. Evacuate first, then energize."
+  ]
+ }
+]

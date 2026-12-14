@@ -1,9 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" font-family="Segoe UI, Barlow, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" font-family="Segoe UI, Barlow, Arial, sans-serif">
   <title>VoltArk shelter connection: single-line diagram</title>
-  <rect width="1000" height="330" fill="#ffffff"/>
-  <defs>
-    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#222"/></marker>
-  </defs>
+  <rect width="1000" height="400" fill="#ffffff"/>
   <style>
     .b{fill:#f4f7f9;stroke:#22313a;stroke-width:1.6}
     .h{font-size:13px;font-weight:700;fill:#111}
@@ -20,22 +17,22 @@
   <text class="s" x="78" y="155" text-anchor="middle">about 600–750 V DC</text>
   <text class="s" x="78" y="171" text-anchor="middle">BMS: export floor 10%</text>
   <text class="s" x="78" y="194" text-anchor="middle">CCS2 inlet</text>
-  <!-- DC link -->
   <path class="dc" d="M144,152 H188"/>
   <text class="s" x="166" y="142" text-anchor="middle" fill="#c0392b">DC</text>
   <!-- bidirectional unit -->
   <rect class="z" x="188" y="86" width="170" height="132" rx="10"/>
   <text class="h" x="273" y="110" text-anchor="middle">Bidirectional DC unit</text>
-  <text class="s" x="273" y="128" text-anchor="middle">40 kW, ISO 15118-20 V2G</text>
-  <text class="s" x="273" y="144" text-anchor="middle">grid-forming 415 V 3-ph 50 Hz</text>
-  <text class="s" x="273" y="160" text-anchor="middle">anti-islanding, N-E bond</text>
-  <text class="s" x="273" y="176" text-anchor="middle">energy manager: sheds fans</text>
-  <text class="s" x="273" y="192" text-anchor="middle">when stored kWh runs short</text>
+  <text class="s" x="273" y="128" text-anchor="middle">40 kW, ISO 15118-20</text>
+  <text class="s" x="273" y="144" text-anchor="middle">415 V 3-ph 50 Hz output</text>
+  <text class="s" x="273" y="160" text-anchor="middle">follows the pack's island;</text>
+  <text class="s" x="273" y="176" text-anchor="middle">forms it if the pack is empty</text>
+  <text class="s" x="273" y="192" text-anchor="middle">over-current trip, anti-islanding</text>
   <text class="s" x="273" y="208" text-anchor="middle">(or on-board V2L inverter)</text>
-  <!-- cable -->
   <path class="w" d="M358,152 H448"/>
-  <text class="s" x="403" y="142" text-anchor="middle">25 m, 4C 16 mm² Cu</text>
-  <text class="s" x="403" y="170" text-anchor="middle">armoured, ΔV 0.9%</text>
+  <text class="s" x="403" y="130" text-anchor="middle" font-size="10">25 m, 4C</text>
+  <text class="s" x="403" y="143" text-anchor="middle" font-size="10">16 mm² Cu</text>
+  <text class="s" x="403" y="168" text-anchor="middle" font-size="10">armoured</text>
+  <text class="s" x="403" y="181" text-anchor="middle" font-size="10">ΔV 0.9%</text>
   <!-- inlet -->
   <rect class="b" x="448" y="110" width="104" height="84" rx="8"/>
   <text class="h" x="500" y="132" text-anchor="middle">Wall inlet</text>
@@ -47,17 +44,25 @@
   <rect class="b" x="598" y="96" width="132" height="112" rx="8"/>
   <text class="h" x="664" y="118" text-anchor="middle">Changeover</text>
   <text class="s" x="664" y="136" text-anchor="middle">63 A 4-pole</text>
-  <text class="s" x="664" y="152" text-anchor="middle">GRID · OFF · BUS</text>
+  <text class="s" x="664" y="152" text-anchor="middle">GRID · OFF · LOCAL</text>
   <text class="s" x="664" y="168" text-anchor="middle">mechanical interlock:</text>
   <text class="s" x="664" y="184" text-anchor="middle">never back-feeds</text>
   <text class="s" x="664" y="200" text-anchor="middle">the dead grid</text>
-  <!-- grid -->
   <path class="w" d="M664,96 V52"/>
   <rect class="g" x="604" y="16" width="120" height="36" rx="6"/>
   <text class="h" x="664" y="39" text-anchor="middle">Utility supply</text>
   <path class="w" d="M730,152 H770"/>
+  <!-- shelter pack -->
+  <rect class="z" x="560" y="248" width="190" height="92" rx="10"/>
+  <text class="h" x="655" y="270" text-anchor="middle">Shelter pack</text>
+  <text class="s" x="655" y="288" text-anchor="middle">one retired bus battery, 150 kWh</text>
+  <text class="s" x="655" y="304" text-anchor="middle">20 kW hybrid inverter</text>
+  <text class="s" x="655" y="320" text-anchor="middle">forms the 415 V island; charged</text>
+  <text class="s" x="655" y="334" text-anchor="middle">by grid before, by buses after</text>
+  <path class="w" d="M750,294 H760 V152"/>
+  <text class="s" x="754" y="236" text-anchor="end">32 A</text>
   <!-- sub-board -->
-  <rect class="b" x="770" y="26" width="218" height="290" rx="10"/>
+  <rect class="b" x="770" y="26" width="218" height="314" rx="10"/>
   <text class="h" x="879" y="48" text-anchor="middle">Essential sub-board</text>
   <text class="s" x="879" y="65" text-anchor="middle">RCCB 63 A 30 mA · local earth pit</text>
   <g class="s">
@@ -69,11 +74,14 @@
     <text x="786" y="206">Contactor + 3 × 20 A</text><text x="786" y="220">Fans (comfort, shed first)</text>
   </g>
   <line x1="780" y1="190" x2="978" y2="190" stroke="#999" stroke-dasharray="4 3"/>
-  <text class="s" x="879" y="250" text-anchor="middle" font-weight="700">Night load, 3,000 people</text>
-  <text class="s" x="879" y="268" text-anchor="middle">essential 13.0 kW · with fans 31.0 kW</text>
-  <text class="s" x="879" y="286" text-anchor="middle">I = 40 kW / (√3 × 415 V × 0.95)</text>
-  <text class="s" x="879" y="302" text-anchor="middle">= 58.6 A → 63 A devices</text>
-  <text class="s" x="12" y="262">Protection: the inverter limits fault current to about 1.2–1.5 × rated, too low to trip MCBs reliably,</text>
-  <text class="s" x="12" y="280">so 30 mA RCDs give shock protection on the final circuits and the unit's own over-current trip</text>
-  <text class="s" x="12" y="298">protects the cable. The unit bonds neutral to earth only while islanded (TN-S at the shelter).</text>
+  <text class="s" x="879" y="262" text-anchor="middle" font-weight="700">Night load, 3,000 people</text>
+  <text class="s" x="879" y="280" text-anchor="middle">essential 13.0 kW · with fans 31.0 kW</text>
+  <text class="s" x="879" y="298" text-anchor="middle">I = 40 kW / (√3 × 415 V × 0.95)</text>
+  <text class="s" x="879" y="314" text-anchor="middle">= 58.6 A → 63 A devices</text>
+  <text class="s" x="12" y="268">Protection: inverters limit fault current to about 1.2–1.5 × rated, too low to</text>
+  <text class="s" x="12" y="284">trip MCBs reliably, so 30 mA RCDs give shock protection on final circuits</text>
+  <text class="s" x="12" y="300">and each unit's own over-current trip protects its cable. Neutral is bonded</text>
+  <text class="s" x="12" y="316">to earth at the board only while islanded (TN-S at the shelter).</text>
+  <text class="s" x="12" y="346">Shelter pack 150 kWh at 13 kW night load ≈ 10.6 h: one gale night.</text>
+  <text class="s" x="12" y="362">Bus 225 kWh usable at 13 kW ≈ 17 h at night, 31 h by day (7.3 kW).</text>
 </svg>

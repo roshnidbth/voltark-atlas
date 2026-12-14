@@ -352,7 +352,7 @@
   // ---------- energy ----------
   function renderSankey() {
     const svg = $('#sankey'); const k = run().kpi; const L = k.ledger;
-    const src = [['Charged before the order', L.start, '#9aa9a7'], ['Grid top-ups before shutdown', L.grid, '#7fb3ff'], ['Depot solar', L.solar, '#ffe14d'], ['Second-life banks', L.bank, '#ff9f43']].filter((x) => x[1] > 1);
+    const src = [['Charged before the order', L.start, '#9aa9a7'], ['Grid charging (before and after the outage)', L.grid, '#7fb3ff'], ['Depot solar', L.solar, '#ffe14d'], ['Second-life banks', L.bank, '#ff9f43']].filter((x) => x[1] > 1);
     const use = [['Evacuation driving', L.driveEvac, '#eaf3f1'], ['Relay driving', L.driveRelay, '#a7c0bd'], ['Essential loads', L.busEss, '#ffe14d'], ['Fans (surplus only)', Math.max(0, L.delivered - L.busEss - L.toPacks), '#ffd0a0'], ['Into shelter packs', L.toPacks, '#e0b84a'], ['Inverter losses', L.losses, '#ff6a55'], ['Left in batteries', L.end, '#4c6b6d']].filter((x) => x[1] > 1);
     const w = svg.clientWidth || 600, h = svg.clientHeight || 320;
     const narrow = w < 560;

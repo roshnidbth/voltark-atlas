@@ -4,49 +4,49 @@
 <meta charset="utf-8">
 <title>VoltArk: written submission, 2027 WFEO Hackathon</title>
 <style>
-@page{size:A4;margin:16mm 16mm 16mm 16mm}
-body{font:10.5pt/1.5 "Segoe UI",Calibri,Arial,sans-serif;color:#111;margin:0}
+@page{size:A4;margin:15mm 15mm 15mm 15mm}
+body{font:10.2pt/1.48 "Segoe UI",Calibri,Arial,sans-serif;color:#111;margin:0}
 h1{font:700 26pt/1.05 "Segoe UI Semibold","Segoe UI",Arial,sans-serif;margin:0 0 4px;color:#111}
-h2{font:700 15pt/1.15 "Segoe UI Semibold","Segoe UI",Arial,sans-serif;margin:20px 0 6px;color:#0b3d5c;break-after:avoid}
-h3{font:700 11.5pt/1.2 "Segoe UI Semibold","Segoe UI",Arial,sans-serif;margin:12px 0 4px;break-after:avoid}
+h2{font:700 14.5pt/1.15 "Segoe UI Semibold","Segoe UI",Arial,sans-serif;margin:18px 0 6px;color:#0b3d5c;break-after:avoid}
+h3{font:700 11.2pt/1.2 "Segoe UI Semibold","Segoe UI",Arial,sans-serif;margin:11px 0 4px;break-after:avoid}
 p{margin:0 0 7px}
 ul,ol{margin:0 0 8px;padding-left:20px}li{margin:2px 0}
-.sub{font-size:13pt;color:#333;margin:0 0 10px}
+.sub{font-size:12.5pt;color:#333;margin:0 0 10px}
 .meta{border-top:2px solid #0b3d5c;border-bottom:1px solid #ccc;padding:6px 0;margin:8px 0 12px;font-size:9.5pt;display:grid;grid-template-columns:1fr 1fr;gap:2px 18px}
 .meta b{color:#0b3d5c}
 .blank{display:inline-block;min-width:150px;border-bottom:1px solid #888}
 .key{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 12px}
 .key div{border:1px solid #d6dde2;border-top:4px solid #d29b00;border-radius:4px;padding:6px 8px}
-.key b{display:block;font:700 18pt/1 "Segoe UI Semibold",Arial,sans-serif}
-.key span{font-size:8.8pt;color:#333;display:block;margin-top:3px}
+.key b{display:block;font:700 17pt/1 "Segoe UI Semibold",Arial,sans-serif}
+.key span{font-size:8.6pt;color:#333;display:block;margin-top:3px}
 figure{margin:8px 0 12px;break-inside:avoid}
 figure img{width:100%;border:1px solid #ccc;border-radius:3px}
-figcaption{font-size:8.8pt;color:#444;margin-top:3px}
-.ch{width:100%;height:auto}.ch text{font:9px "Segoe UI",Arial,sans-serif;fill:#444}
+figcaption{font-size:8.6pt;color:#444;margin-top:3px}
+.ch{width:100%;height:auto}.ch text{font:9px "Segoe UI",Arial,sans-serif;fill:#444}.ch.wide text{font-size:13px}
 .arch{width:100%;height:auto}.arch text{font:10px "Segoe UI",Arial,sans-serif;fill:#333}.arch .t{font-weight:700;font-size:11px;fill:#111}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.cmp{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 14px;margin:6px 0 4px}
-.m b{display:block;font-size:9.3pt;margin-bottom:3px}
-.r{display:grid;grid-template-columns:7.6em 1fr 3.6em;gap:5px;align-items:center;font-size:8.6pt;margin:2px 0}
+.cmp{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 14px;margin:6px 0 4px;break-inside:avoid}
+.cmp4{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin:6px 0 4px;break-inside:avoid}
+.m b{display:block;font-size:9.1pt;margin-bottom:3px}
+.r{display:grid;grid-template-columns:7.6em 1fr 3.6em;gap:5px;align-items:center;font-size:8.5pt;margin:2px 0}
 .r i{display:block;height:9px;background:#eef1f3;border-radius:2px}.r em{display:block;height:100%;border-radius:2px}
 .r .v{text-align:right;font-weight:600}
-table{border-collapse:collapse;width:100%;font-size:9.2pt;margin:4px 0 8px;break-inside:avoid}
-th,td{border-bottom:1px solid #d6dde2;padding:4px 6px;text-align:left;vertical-align:top}
+table{border-collapse:collapse;width:100%;font-size:8.9pt;margin:4px 0 8px;break-inside:avoid}
+th,td{border-bottom:1px solid #d6dde2;padding:3.5px 6px;text-align:left;vertical-align:top}
 th{background:#f1f5f8}
 td.n,th.n{text-align:right;white-space:nowrap}
 tr.tot td{font-weight:700;border-top:1.5px solid #111}
-.note{font-size:8.8pt;color:#444}
-.box{border-left:4px solid #0b3d5c;background:#f3f7fa;padding:6px 10px;margin:8px 0}
+.note{font-size:8.6pt;color:#444}
+.box{border-left:4px solid #0b3d5c;background:#f3f7fa;padding:6px 10px;margin:8px 0;break-inside:avoid}
 .pb{break-before:page}
-code{font:9pt Consolas,monospace;background:#f1f5f8;padding:0 3px}
 a{color:#0b3d5c}
-.refs li{font-size:8.8pt;overflow-wrap:anywhere}
+.refs li{font-size:8.6pt;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 
 <h1>VoltArk</h1>
-<p class="sub">One electric bus fleet, two jobs: evacuate people without cars before a cyclone floods the city, then keep its shelters, clinics, water pumps and phone towers powered after the storm.</p>
+<p class="sub">One electric bus fleet, two jobs: evacuate people without cars before a cyclone floods the city, then keep its shelters, clinics, water pumps and phone towers powered after the storm, without trading a single evacuee for power.</p>
 <div class="meta">
   <div><b>Challenge:</b> 4, Resilient Urban and Territorial Transport Systems (SDG 11)</div>
   <div><b>Also serves:</b> SDG 7 (clean energy), SDG 3 (health), SDG 9 (infrastructure)</div>
@@ -57,100 +57,158 @@ a{color:#0b3d5c}
 </div>
 
 <h2>Summary</h2>
-<p>When a cyclone heads for a coastal city, two things go wrong at once. Residents who have no car, or who cannot walk to a shelter, must be moved before the water rises. And once the storm hits, the grid goes down for days, including at the shelters where those same people are waiting. Today these are planned separately: buses are used for evacuation and then parked, while shelters wait for diesel generators and fuel trucks that the flooded roads may not let through.</p>
-<p>VoltArk joins the two jobs with one engineering idea: <b>the battery of a city's electric bus fleet is a shared budget.</b> Before landfall it moves people. After landfall it powers critical sites. VoltArk is a planning model and dispatcher that (1) turns the flood forecast into a <b>flood clock</b>, a closing time for every road; (2) dispatches buses so that the streets that will flood first are emptied first, without a bus ever being sent down a road that will close under it; (3) holds back a chosen share of every battery; and (4) after landfall parks buses at shelters and critical sites, exports their energy through bidirectional chargers or on-board inverters, and relays them to solar depots to recharge.</p>
+<p>When a cyclone heads for a coastal city, two things go wrong at once. Residents who have no car, or who cannot walk to a shelter, must be moved before the water rises. And once the storm hits, the grid goes down for days, including at the shelters where those same people are waiting. Today these are planned separately: buses evacuate and are then parked, while shelters wait for diesel generators and fuel trucks that flooded roads may not let through.</p>
+<p>VoltArk treats <b>a city's electric bus fleet, and the batteries it retires, as one energy system</b> with two jobs. (1) The flood forecast becomes a <b>flood clock</b>, a closing time for every road, corrected every 15 minutes from tide and river gauges. (2) A <b>lives-first dispatcher</b> empties the streets that flood first and may spend every kilowatt-hour on evacuation, yet never sends a bus down a road that will close under it or into the gale. (3) Each shelter keeps <b>one retired bus battery</b>, full when the grid goes off, to carry the gale night, when buses are nearly empty and nothing may drive. (4) Once the wind drops, the buses become <b>energy couriers</b>: they recharge at depots from rooftop solar and second-life banks and power whichever critical site is darkest.</p>
 <div class="key">
-  <div><b>{{vEvac}}</b><span>of the {{need}} people who need a bus are evacuated (business as usual: {{uEvac}})</span></div>
-  <div><b>0</b><span>buses trapped by water (business as usual: {{uTrapped}}, with {{uTrappedP}} people aboard)</span></div>
-  <div><b>{{vCov}}</b><span>of essential load kept powered through a {{outage}}-hour blackout, from the same fleet</span></div>
-  <div><b>{{diesel}} L</b><span>of diesel not trucked in over broken roads ({{co2}} t CO₂)</span></div>
+  <div><b>{{vEvac}}</b><span>of the {{need}} people who need a bus are evacuated, {{more}} more than business as usual ({{uEvac}})</span></div>
+  <div><b>0 of 60</b><span>simulated storms in which a VoltArk bus is trapped by water. Business as usual: {{eUtrapStorms}} storms, {{eUtrapBuses}} buses, {{eUtrapPeople}} people aboard</span></div>
+  <div><b>{{vCov}}</b><span>of essential load powered through a {{outage}}-hour blackout ({{vGale}} on the gale night), with no evacuee traded for power</span></div>
+  <div><b>{{coastU}} → {{coastV}}</b><span>of people in coastal settlements left behind: the neighbourhoods that flood first</span></div>
 </div>
-<p class="note">Results from the VoltArk prototype for a synthetic coastal city of {{pop}} residents, {{buses}} electric buses and a 72-hour outage. All numbers can be reproduced in the prototype, which is deterministic.</p>
+<p class="note">Results from the VoltArk prototype for a synthetic coastal city of {{pop}} residents with {{buses}} electric buses: one case-study storm, four storm types and an ensemble of 60 storms. Every run is deterministic and can be reproduced in the prototype.</p>
 
 <h2>1. The problem</h2>
 <p><b>Evacuation works, and it is getting bigger.</b> Odisha, India, moved about 1.2 million people in 24 hours before Cyclone Fani in 2019, according to the state government; other tallies range up to 1.55 million [1, 2]. The state now has roughly 837 multipurpose cyclone and flood shelters [3]. Each evacuation depends on buses for the people who cannot leave on their own: older people, wheelchair users, families without vehicles, people who cannot walk the distance. These are the residents most at risk if the last buses are late.</p>
-<p><b>Evacuation planning ignores two clocks.</b> Low-lying streets flood hours before landfall from storm surge and rain, and buses cannot safely drive through more than about {{wade}} cm of water. Then gale-force winds stop all driving several hours before landfall. A dispatcher who only reacts to water drivers can already see will reach the coastal streets too late, and may send buses into areas that are cut off behind them.</p>
-<p><b>After the storm, shelters go dark.</b> Grids are switched off ahead of landfall and can take days to restore. Shelters need light at night, phone charging, medical fridges and fans; health centres, water pumps and telecom towers have limited backup. Diesel generators need fuel delivered on the same blocked roads.</p>
-<p><b>Meanwhile, cities are buying electric buses at scale.</b> India's PM-eBus Sewa scheme alone is adding 10,000 electric buses to city fleets [4]. A typical Indian 12 m e-bus carries a 150–250 kWh battery [5, 6]. The {{buses}} buses in our case-study city hold {{fleetMWh}} MWh, a mobile battery that today sits unused in a depot once the evacuation ends.</p>
+<p><b>Evacuation planning ignores two clocks.</b> Low-lying streets flood hours before landfall from storm surge, river rise and rain, and buses cannot safely drive through more than about {{wade}} cm of water. Gale-force winds then stop all driving several hours before landfall. A dispatcher who only reacts to water drivers can already see reaches the coastal streets too late, and sends buses into areas that are cut off behind them.</p>
+<p><b>After the storm, shelters go dark.</b> Grids are switched off ahead of landfall and can take days to restore. Shelters need light at night, phone charging and medical fridges; health centres, water pumps and telecom towers have limited backup. Diesel generators need fuel delivered on the same blocked roads.</p>
+<p><b>Meanwhile, cities are buying electric buses at scale.</b> India's PM-eBus Sewa scheme alone is adding 10,000 electric buses to city fleets [4]. A typical Indian 12 m e-bus carries a 150–250 kWh battery [5, 6]. The {{buses}} buses in our case-study city hold {{fleetMWh}} MWh, a mobile battery that sits unused in a depot once an evacuation ends, and in time a stream of retired packs that still hold most of their capacity.</p>
 
 <h2>2. Technical design</h2>
-<figure>{{arch}}<figcaption>Figure 1. VoltArk architecture. Three inputs feed the flood clock; the evacuation dispatcher and the power planner share one battery budget; plans go to drivers and the control room.</figcaption></figure>
+<figure>{{arch}}<figcaption>Figure 1. VoltArk architecture. Forecast, gauges, roads and sites feed the flood clock; the evacuation dispatcher goes first and the power planner works with whatever energy evacuation leaves, plus the shelters' own packs and the solar depots; plans go to drivers, shelters and the control room.</figcaption></figure>
 
 <h3>2.1 The flood clock</h3>
-<p>The flood forecast (depth on a grid, updated every 5 minutes) is converted into a closing time for every road link: the first moment the water at either end passes the wading limit of {{wade}} cm. The model used in the prototype is a screening-level surface: storm surge decaying inland from the coast, river rise decaying away from the channel, and rain ponding in local hollows, over a terrain surface. In deployment this module simply reads depth grids from a hydraulic model or the national flood forecast; nothing downstream changes.</p>
-<p>A link may be used for a trip only if the forecast keeps it open from the moment the bus enters it until the bus leaves it <i>plus a safety margin</i> ({{margin}} minutes by default). Every driver also avoids water that is already there. Routes are found with a time-dependent earliest-arrival search (Dijkstra on arrival time) over this time-varying network, with road speeds that drop with rain, evacuation traffic and post-storm debris.</p>
+<p>The flood forecast (depth on a grid, every 5 minutes) is converted into a closing time for every road link: the first moment the water at either end passes the wading limit of {{wade}} cm. In the prototype the forecast comes from a screening-level model of storm surge decaying inland from the coast, river rise decaying away from the channel, and rain ponding in hollows over a terrain surface. In deployment this module reads depth grids from a hydraulic model or the national flood forecast; nothing downstream changes.</p>
+<p>A link may be used only if the forecast keeps it open from the moment the bus enters it until it leaves, <i>plus a safety margin</i> ({{margin}} minutes). Routes come from a time-dependent earliest-arrival search (Dijkstra on arrival time) over this time-varying network, with road speeds that fall with rain, evacuation traffic and post-storm debris. <b>Gauge correction:</b> every 15 minutes the planner compares tide and river gauge readings with the forecast; if the water runs high it rescales the whole flood clock to the observed level (rounded up to the next 10%) and re-checks every planned route at once. With the flood 30% worse than forecast, the gauges reveal it hours before landfall and VoltArk evacuates {{wV}} with no bus trapped, while business as usual evacuates {{wU}} and loses {{wUt}} buses.</p>
 
-<h3>2.2 Evacuation dispatcher</h3>
+<h3>2.2 Evacuation dispatcher: lives first</h3>
 <ul>
-  <li><b>Who goes first.</b> Each free bus scores every evacuation stop it can reach: people it can collect × (1 + 1.5 × share needing help) × urgency, divided by the round-trip time to the nearest shelter with room. Urgency rises as the time left before the stop's own street floods falls (1 + 2.5 ÷ hours left). Stops that flood first are emptied first.</li>
-  <li><b>Is the trip safe?</b> For the best candidates the dispatcher plans the full trip (bus to stop, boarding, stop to a shelter with room) on the flood clock. The trip must finish before the gale cut-off and must leave the battery above the floor plus the power reserve.</li>
-  <li><b>Who boards first.</b> Wheelchair users, older people and people with disabilities board first, using the ramp of the low-floor bus (35 s each, 3 s for others). Shelter places are reserved when a loaded bus sets off, so no bus arrives at a full shelter.</li>
-  <li><b>Charging.</b> While the grid is on and a bus has nothing to do, it tops up at a depot in 30-minute sessions so it stays available.</li>
-  <li><b>Wind.</b> No trip may end after the gale cut-off, set 4 hours before landfall in the case study. By then every bus is parked at a shelter or critical site.</li>
+  <li><b>Who goes first.</b> Each free bus scores every stop it can reach: people it can collect × (1 + 1.5 × share needing help) × urgency, divided by the round-trip time to the nearest shelter with room. Urgency rises as the time left before the stop's own street floods falls. Stops that flood first are emptied first.</li>
+  <li><b>Is the trip safe?</b> The dispatcher plans the whole trip (bus to stop, boarding, stop to a shelter with room) on the flood clock. It must end 18 minutes before the gale cut-off and keep the battery above a 10% floor. No energy is held back for power: a hard reserve can be set, and Section 4.4 shows what it costs.</li>
+  <li><b>Who boards first.</b> Wheelchair users, older people and people with disabilities board first, using the ramp of the low-floor bus (35 s each, 3 s for others). Shelter places are reserved when a loaded bus sets off; if every shelter in reach is full, one may take up to 25% over capacity rather than turn people away.</li>
+  <li><b>Charging.</b> While the grid is on, an idle bus tops up at a depot in 30-minute sessions so it stays available.</li>
 </ul>
 
 <h3>2.3 Power planner</h3>
 <ul>
-  <li><b>Sites and loads.</b> Shelters (medical fridge and oxygen 1 kW, phone charging 1.5 W per person, LED lighting 2.5 W per person at night and 0.6 W by day, fans 6 W per person), health centres (16 kW essential, after 8 h of their own backup), water pumping stations (22 kW in two daily supply windows, as in many Indian cities), and telecom towers (3.5 kW, after 4 h of battery backup).</li>
-  <li><b>Pre-positioning.</b> Between 75 and 30 minutes before the gale, any critical site without a bus receives the nearest empty bus with enough charge.</li>
-  <li><b>Rationing.</b> Parked buses export up to {{exportKW}} kW each. Essential loads are always served first; fans run only when the energy parked at a site exceeds the essential load for the rest of the outage.</li>
-  <li><b>Coverage first.</b> When a bus chooses a site, the value of energy is divided by (1 + 2 × buses already there), so every site gets its first bus before any site gets a second.</li>
-  <li><b>Hourly rebalancing and solar relay.</b> Once roads reopen, spare buses move every hour from sites with two or more buses to sites left dark. A bus near its floor (10%) drives to the nearer depot, where {{pv}} kWp of rooftop and car-park solar charges it in daylight through an off-grid inverter, then returns to whichever site is darkest.</li>
+  <li><b>Sites and loads.</b> Shelters (medical fridge and oxygen 1 kW, phone charging 1.5 W per person, LED lighting 2.5 W per person at night and 0.6 W by day, fans 6 W per person), health centres (16 kW essential, after 8 h of their own backup), water pumping stations (22 kW in two daily supply windows, as in many Indian cities) and telecom towers (3.5 kW, after 4 h of battery backup).</li>
+  <li><b>Bridge the gale night.</b> Lives-first evacuation leaves the buses with little charge when the gale arrives. Each shelter therefore keeps a {{pack}} kWh second-life pack (one retired bus battery) with a {{packKW}} kW hybrid inverter, charged from the grid before the storm. Without the packs the gale night is dark ({{npGale}} of essential load); with them, {{vGale}}.</li>
+  <li><b>Park and power.</b> A bus with nothing left to evacuate parks at the site that most needs energy before the gale, exporting up to {{exportKW}} kW. Idle buses are sent to critical sites that have none between 75 and 30 minutes before the gale.</li>
+  <li><b>Ration.</b> Essential loads are always served first; fans run only when the energy at a site exceeds the essential load for the rest of the outage. A bus holding more than half its charge also tops up the shelter's pack, so the lights stay on while it is away recharging.</li>
+  <li><b>Coverage first and hourly rebalancing.</b> A site's value to a bus is divided by (1 + 2 × buses already there), so every site gets its first bus before any gets a second. Once roads reopen, spare buses move every hour to sites left dark.</li>
+  <li><b>Solar relay.</b> A bus near its floor drives to the nearer depot, where {{pv}} kWp of rooftop and car-park solar and a {{bank}} kWh second-life bank charge it through a grid-forming inverter, then returns to the darkest site. Spare solar refills the bank.</li>
 </ul>
 
-<h3>2.4 Hardware</h3>
+<h3>2.4 Electrical design</h3>
+<figure><img src="../sld.svg" alt="Single-line diagram of the shelter connection"><figcaption>Figure 2. Single-line diagram of a shelter connection: the bus's bidirectional DC unit and the shelter pack feed an essential sub-board through an interlocked changeover switch.</figcaption></figure>
+<table>
+<tr><th>Shelter of 3,000 people</th><th class="n">Night kW</th><th class="n">Day kW</th><th>Circuit</th></tr>
+<tr><td>LED lighting: 2.5 W per person at night, 0.6 W by day</td><td class="n">7.5</td><td class="n">1.8</td><td>3 × 10 A MCB</td></tr>
+<tr><td>Phone charging: 1.5 W per person</td><td class="n">4.5</td><td class="n">4.5</td><td>2 × 16 A MCB</td></tr>
+<tr><td>Medical: vaccine fridge and 2 oxygen concentrators</td><td class="n">1.0</td><td class="n">1.0</td><td>1 × 16 A MCB</td></tr>
+<tr><td><b>Essential load</b></td><td class="n"><b>13.0</b></td><td class="n"><b>7.3</b></td><td></td></tr>
+<tr><td>Fans: 6 W per person (shed first)</td><td class="n">18.0</td><td class="n">18.0</td><td>contactor, 3 × 20 A MCB</td></tr>
+<tr><td><b>With fans</b></td><td class="n"><b>31.0</b></td><td class="n"><b>25.3</b></td><td></td></tr>
+</table>
 <ul>
-  <li><b>On the bus.</b> Either bidirectional DC charging over the bus's existing CCS2 inlet, using the vehicle-to-grid messages of ISO 15118-20 [7], with a portable bidirectional DC unit that delivers 3-phase 415 V AC; or an on-board export inverter (vehicle-to-load) of 30–60 kVA fitted by the bus maker. The case study assumes {{exportKW}} kW per bus.</li>
-  <li><b>At each site.</b> A weatherproof inlet box (at least IP55) mounted above the design flood level, a manual changeover switch with mechanical interlock so the bus can never feed back into the dead grid and endanger line crews, local earthing, and a labelled essential-load sub-board so fans can be shed.</li>
-  <li><b>At each depot.</b> Rooftop and car-park solar with an off-grid (grid-forming) inverter so depot chargers keep working with the grid down.</li>
-  <li><b>Operations.</b> A control-room dashboard (the prototype), trip instructions to drivers by app or SMS, and shelter managers who report occupancy.</li>
+  <li><b>Sizing.</b> One 40 kW unit carries the whole night load with fans. At 40 kW, 415 V and power factor 0.95 the line current is 40,000 / (√3 × 415 × 0.95) = 58.6 A, so the inlet, changeover and RCCB are 63 A. A 4-core 16 mm² armoured copper cable (rated about 85 A in air, about 70 A after derating for 45 °C) over 25 m drops √3 × 58.6 A × 0.025 km × (1.47 Ω/km × 0.95 + 0.08 Ω/km × 0.31) = 3.6 V, or 0.9% at full conductor temperature, inside the usual 3% limit.</li>
+  <li><b>Endurance.</b> A 250 kWh bus with a 10% floor holds about 225 kWh: about 17 hours of a full shelter's essential night load (13 kW) and 31 hours by day (7.3 kW). The 150 kWh shelter pack, at 92% efficiency, carries about 10.6 hours of night load: one gale night.</li>
+  <li><b>Island control.</b> The pack's hybrid inverter forms the 415 V island; the bus unit follows it, serves the load and charges the pack with any surplus. If the pack is empty or absent, the bus unit forms the island itself.</li>
+  <li><b>Protection and earthing.</b> Inverters limit fault current to about 1.2–1.5 times rated, too low to trip circuit breakers reliably, so 30 mA RCDs protect final circuits and each unit's own over-current trip protects its cable. The board is TN-S; the island bonds neutral to earth only while islanded. The changeover switch is mechanically interlocked, so neither source can ever feed the dead grid and endanger line crews.</li>
+  <li><b>Standards.</b> Bidirectional power transfer under ISO 15118-20 [7] over the IEC 62196 CCS2 inlet; charging equipment to IEC 61851 / IS 17017 [11]; industrial inlet to IEC 60309; installation to IS 732 and IEC 60364-7-722; safety and supply rules under India's CEA (Measures relating to Safety and Electric Supply) Regulations, 2023 [12].</li>
+</ul>
+
+<h3>2.5 Hardware and operations</h3>
+<ul>
+  <li><b>On the bus.</b> Bidirectional DC charging over the existing CCS2 inlet with a portable or site-mounted 40 kW unit, or an on-board export inverter (vehicle-to-load) of 30–60 kVA fitted by the bus maker.</li>
+  <li><b>At each site.</b> A weatherproof inlet (at least IP55) above the design flood level, the interlocked changeover switch, local earthing and a labelled essential sub-board. Shelters add the second-life pack and its hybrid inverter.</li>
+  <li><b>At each depot.</b> Rooftop and car-park solar, a second-life bank and a grid-forming inverter so the depot chargers work with the grid down. Depots and sites sit on ground the design storm keeps dry.</li>
+  <li><b>Operations.</b> The prototype is the control-room dashboard. Every decision becomes an instruction: a schedule for each bus, a trip sheet for each driver, and a text message telling each stop when its bus will come and what to bring.</li>
 </ul>
 
 <h2 class="pb">3. Small prototype</h2>
-<p>The prototype is a working digital model: an interactive simulator that runs entirely in the browser with no installation and no server. It simulates the 96 hours from the evacuation order to grid restoration minute by minute, for three strategies on the same storm, and draws the city as the storm unfolds: flood water, roads turning orange when they will close within two hours and red when they are under water, people waiting at stops, buses by state, and shelters lighting up when a bus is powering them.</p>
+<p>The prototype is a working digital model: an interactive simulator that runs in any browser with no installation. It simulates the hours from the evacuation order to grid restoration minute by minute, for three strategies on the same storm, and draws the city as the storm unfolds: flood water, roads turning orange when they will close within two hours and red when under water, people waiting at stops, buses by state, and sites lighting up when a bus or the shelter's own pack powers them.</p>
 <ul>
   <li><b>Business as usual:</b> nearest crowd first, drivers avoid only water they can see, buses return to the depot afterwards.</li>
-  <li><b>Flood clock only:</b> VoltArk's evacuation dispatcher, no power role.</li>
-  <li><b>VoltArk:</b> flood-clock evacuation with a {{reserve}} battery reserve, then the power planner.</li>
+  <li><b>Flood clock only:</b> VoltArk's evacuation dispatcher with gauge correction, no power role.</li>
+  <li><b>VoltArk:</b> the same evacuation, then shelter packs, park-and-power, rationing, rebalancing and the solar relay.</li>
 </ul>
-<p>Users can play or scrub through the storm, hover over any stop or site, change nine parameters (fleet size, battery, reserve, export power, solar, outage length, forecast error, safety margin, share of residents needing a bus) and re-run 12 complete storms in about two seconds. A built-in five-minute guided tour with English captions and optional narration is used for the video. The engine is about 850 lines of dependency-free JavaScript with 11 automated tests (people are conserved, shelters never overfill, planned strategies never trap a bus, runs are deterministic, and others).</p>
-<figure><img src="img/evac-usual.png" alt="Business as usual, 30 minutes before the gale"><figcaption>Figure 2. Business as usual, 30 minutes before the gale cut-off: red dashed roads are under water, white dots are people still waiting at flooded coastal stops, and a bus is cut off (red cross).</figcaption></figure>
-<figure><img src="img/evac-voltark.png" alt="VoltArk at the same moment"><figcaption>Figure 3. VoltArk at the same moment: the coastal stops were emptied first, and 21 of 24 buses are already parked at shelters and critical sites, powering all 13 that have lost the grid (yellow).</figcaption></figure>
-<figure><img src="img/power-voltark.png" alt="VoltArk on the evening of day 3"><figcaption>Figure 4. Evening of day 3, 39 hours after landfall: every shelter and critical site is powered by a bus; the grid is still off.</figcaption></figure>
+<p>Users can play or scrub through the storm, hover over any stop or site, choose one of four storms, change eleven parameters and re-run all strategies in about two seconds. Panels show the results across 60 storms, who is left behind by neighbourhood, the schedule of every bus with its trip sheet and stop text message, the energy ledger, the reserve trade-off, design levers, the electrical design and the costs. A guided tour with captions and optional narration is used for the video. The engine is about 1,100 lines of dependency-free JavaScript with 17 automated tests (people conserved, every kWh accounted for, nobody beats the physical limit, no VoltArk bus trapped or driving in the gale in any storm preset, runs reproducible, and others).</p>
+<figure><img src="img/evac-usual.png" alt="Business as usual, 30 minutes before the gale"><figcaption>Figure 3. Business as usual, 30 minutes before the gale cut-off: red dashed roads are under water, white dots are people still waiting at flooded coastal stops, and a bus is cut off (red cross).</figcaption></figure>
+<figure><img src="img/evac-voltark.png" alt="VoltArk at the same moment"><figcaption>Figure 4. VoltArk at the same moment: the coastal stops were emptied first, the last buses are finishing their trips, and shelters already run on their own packs since the grid went off (dim yellow).</figcaption></figure>
+<figure><img src="img/night-voltark.png" alt="VoltArk on the gale night"><figcaption>Figure 5. 03:00 on the gale night: every bus is parked and almost empty; shelters run on their own second-life packs (dim yellow).</figcaption></figure>
+<figure><img src="img/power-voltark.png" alt="VoltArk on the evening of day 3"><figcaption>Figure 6. Evening of day 3, 39 hours after landfall, grid still off: buses recharged from solar and the depot banks power every shelter and critical site (bright yellow).</figcaption></figure>
+<figure>{{gantt}}<figcaption>Figure 7. Fleet schedule from the prototype: every bus evacuates until shortly before the gale, parks, then powers sites and relays to the depots once the wind drops.</figcaption></figure>
 
-<h2 class="pb">4. Results for the case study</h2>
-<p>The case-study city is synthetic but built to resemble a low-lying city on the Bay of Bengal: {{pop}} residents, a river, a 7.7 × 5 km road network with bridges, {{zonePop}} people in the evacuation zone of whom {{need}} need a bus ({{needV}} need help boarding), {{shelters}} shelters with {{shelterCap}} places, 2 health centres, 3 water pumping stations and 2 core telecom towers. The fleet is {{buses}} buses with {{battery}} kWh batteries. The evacuation order is given at 06:00, 22 hours before landfall; the grid is switched off 6 hours before landfall and stays off for {{outage}} hours.</p>
+<h2 class="pb">4. Results</h2>
+<h3>4.1 The case-study storm</h3>
+<p>The case-study city is synthetic but built to resemble a low-lying city on the Bay of Bengal: {{pop}} residents, a river, a 7.7 × 5 km road network with bridges, {{zonePop}} people in the evacuation zone of whom {{need}} need a bus ({{needV}} need help boarding), {{shelters}} shelters with {{shelterCap}} places, 2 health centres, 3 water pumping stations and 2 telecom towers. The fleet is {{buses}} buses with {{battery}} kWh batteries. The order is given at 06:00, 22 hours before landfall; the grid is switched off 6 hours before landfall and stays off for {{outage}} hours.</p>
 <div class="cmp">{{cmp}}</div>
-<p class="note">Figure 5. Same storm, three plans.</p>
-<p><b>Evacuation.</b> VoltArk delivers {{more}} more people to shelters than business as usual ({{vEvac}} against {{uEvac}}), and {{vV}} of residents who need help boarding against {{uV}}. Business as usual leaves {{uLeft}} people behind, traps {{uTrappedTxt}} with {{uTrappedP}} passengers behind closed roads and spends {{uStorm}} bus-hours driving in gale-force winds. Neither planned strategy traps a bus or drives in the gale.</p>
-<p><b>Power.</b> Over the outage the fleet supplies {{vMWh}} MWh of the {{vDem}} MWh of essential load ({{vCov}}): shelters {{covShelter}}, health centres {{covHealth}}, water pumps {{covWater}}, telecom towers {{covTel}}. The solar depots put {{hub}} MWh back into the buses. Coverage is highest in the evenings, when shelters need light most, and lowest around midday, when many buses are away recharging from the sun (Figure 7b). Business as usual supplies nothing from the fleet.</p>
+<p class="note">Figure 8. Same storm, three plans.</p>
+<p><b>Evacuation.</b> VoltArk delivers {{more}} more people to shelters than business as usual ({{vEvac}} against {{uEvac}}), and evacuates {{vV}} of residents who need help boarding against {{uV}}. Business as usual leaves {{uLeft}} people behind, traps {{uTrappedTxt}} with {{uTrappedP}} passengers behind closed roads and spends {{uStorm}} bus-hours driving in gale-force winds. VoltArk traps no bus and drives no bus in the gale; the flood clock alone, whose buses then head back to the depots, spends {{cStorm}} bus-hours.</p>
+<div class="box"><b>Physical limit.</b> {{limit}} people only become ready to leave after their street has flooded, or too late to reach any shelter before the gale, so no plan that keeps buses out of water and wind could save them. VoltArk leaves {{vLeft}} behind: within {{gap}} of that limit. A larger fleet narrows the gap (Section 4.5).</div>
+<div class="cmp4">{{equity}}</div>
+<p class="note">Figure 9. Share of people who need a bus left behind, by neighbourhood and for people who need help boarding.</p>
+<p><b>Equity.</b> Business as usual leaves {{coastU}} of the coastal settlements behind, because the nearest-crowd rule serves the inland stops first while the coast floods. VoltArk leaves {{coastV}}. For people who need help boarding the figures are {{vulnU}} and {{vulnV}}.</p>
 <div class="two">
-  <figure>{{frEvac}}<figcaption>Figure 6a. People evacuated against the share of each battery held back. The ring marks the {{reserve}} default.</figcaption></figure>
-  <figure>{{frPow}}<figcaption>Figure 6b. Essential load powered against the same reserve.</figcaption></figure>
+  <figure>{{tlEvac}}<figcaption>Figure 10a. People delivered to shelters in the first 20 hours.</figcaption></figure>
+  <figure>{{tlPow}}<figcaption>Figure 10b. Essential load needed (black) and supplied by VoltArk buses and shelter packs (yellow) over 96 hours.</figcaption></figure>
 </div>
-<p><b>The trade-off is visible, not hidden.</b> Every kilowatt-hour spent driving cannot light a shelter later. Holding back {{reserve}} of each battery costs {{fdCost}} evacuees ({{fdCostPct}} of those who need a bus) and raises essential power from {{f0Cov}} to {{fdCov}}. Holding back 70% would raise it to {{f7Cov}} but cost {{f7Cost}} evacuees. VoltArk does not decide this for the city: it shows the price so the disaster authority can choose.</p>
+<p><b>Power.</b> Over the outage, buses and shelter packs supply {{vMWh}} MWh of the {{vDem}} MWh of essential load ({{vCov}}): shelters {{covShelter}}, health centres {{covHealth}}, water pumps {{covWater}}, telecom towers {{covTel}}. On the gale night the shelter packs carry the load ({{vGale}}); afterwards the buses relay energy from the depots. Supply dips around midday, when many buses are recharging in the sun. Business as usual supplies nothing.</p>
+
+<h3>4.2 Where the energy goes</h3>
+<figure>{{sankey}}<figcaption>Figure 11. Energy into and out of the bus batteries over the whole storm (kWh), VoltArk. In: {{lIn}} kWh; out: the same, to the kWh (the prototype checks this balance on every run). The shelter packs, charged from the grid before the storm, supplied another {{packServed}} kWh directly.</figcaption></figure>
+<p>Evacuation takes {{lEvac}} kWh, most of the fleet's starting charge. Depot solar ({{lSolar}} kWh) and the depot banks ({{lBank}} kWh) put back more than the fleet held at the start, and the buses deliver {{lEss}} kWh of essential load. Inverter losses are {{lLoss}} kWh.</p>
+
+<h3>4.3 Robustness across 60 storms</h3>
+<p>We sampled 60 storms by Latin hypercube around the case study: landfall 16–28 hours after the order, storm surge 2.5–5.2 m, river rise 1.5–3.5 m, rain ponding 0.4–1.0 m, flood from 10% better to 35% worse than forecast, half of people ready after 4–8 hours, blackout of 48–120 hours, and 8–12% of residents needing a bus. Same city, same 24 buses, default settings.</p>
 <div class="two">
-  <figure>{{tlEvac}}<figcaption>Figure 7a. People delivered to shelters in the first 22 hours.</figcaption></figure>
-  <figure>{{tlPow}}<figcaption>Figure 7b. Essential load needed (black) and supplied by VoltArk buses (yellow) over 96 hours.</figcaption></figure>
+  <figure>{{ensEvac}}<figcaption>Figure 12a. Share of people who need a bus who are evacuated, one dot per storm (line: median).</figcaption></figure>
+  <figure>{{ensCov}}<figcaption>Figure 12b. Essential load powered during the blackout, one dot per storm.</figcaption></figure>
 </div>
-<h3>Robustness</h3>
+<ul>
+  <li><b>Safety.</b> No VoltArk bus was trapped by water in any of the 60 storms, and none drove in the gale. Business as usual trapped {{eUtrapBuses}} buses with {{eUtrapPeople}} people aboard across {{eUtrapStorms}} storms, and drove in the gale in {{eUgale}}.</li>
+  <li><b>Evacuation.</b> Median {{eVmed}} against {{eUmed}}; in the worst tenth of storms, {{eVp10}} against {{eUp10}}. VoltArk evacuated more people in {{eBetter}} of 60 storms ({{eMore}} more in the median storm) and within one person in the rest.</li>
+  <li><b>Power.</b> Median {{eCov}} of essential load powered (above {{eCovP10}} in 9 storms in 10), and {{eGale}} on the gale night.</li>
+</ul>
 <table>
-<tr><th>Stress test</th><th class="n">Business as usual evacuated</th><th class="n">VoltArk evacuated</th><th>VoltArk notes</th></tr>
-<tr><td>Flood 25% worse than forecast</td><td class="n">{{wU}} ({{wUtTxt}} trapped)</td><td class="n">{{wV}}</td><td>{{wVt}} buses trapped: the safety margin absorbs the forecast error</td></tr>
-<tr><td>Smaller 180 kWh batteries</td><td class="n">{{sU}}</td><td class="n">{{sV}}</td><td>{{sVc}} of essential load powered</td></tr>
-<tr><td>Only 16 buses</td><td class="n">{{nU}}</td><td class="n">{{nV}}</td><td>{{nVc}} of essential load powered</td></tr>
-<tr><td>No depot solar</td><td class="n">n/a</td><td class="n">{{vEvac}}</td><td>{{noSolar}} of essential load powered: the relay matters</td></tr>
-<tr><td>120-hour outage</td><td class="n">n/a</td><td class="n">{{vEvac}}</td><td>{{longCov}} of essential load powered</td></tr>
+<tr><th style="width:24%">Storm type</th><th class="n">Business as usual: evacuated · buses trapped</th><th class="n">VoltArk: evacuated · buses trapped</th><th class="n">VoltArk left behind (physical limit)</th><th class="n">Power</th><th class="n">Gale night</th></tr>
+{{presetRows}}
 </table>
+<p class="note">Table 1. The four storm types in the prototype. In the fast storm, with only 16 hours of warning, many people are not ready before their streets flood, and the 24 buses cannot cycle fast enough: with 32 buses, VoltArk would leave about half as many behind.</p>
+
+<h3>4.4 Why lives first</h3>
+<div class="two">
+  <figure>{{frEvac}}<figcaption>Figure 13a. People evacuated against a hard battery reserve that evacuation may not touch. Ring: the default (no reserve).</figcaption></figure>
+  <figure>{{frPow}}<figcaption>Figure 13b. Essential load powered against the same reserve.</figcaption></figure>
+</div>
+<p>Every kilowatt-hour spent driving cannot light a shelter later. A hard reserve of 30% would raise essential power from {{f0Cov}} to {{f3Cov}} but leave {{f3Cost}} more people in the flood zone; 70% would reach {{f7Cov}} and cost {{f7Cost}}. VoltArk's default refuses that trade: evacuation gets every kilowatt-hour it needs, and the power comes from what is left, the shelter packs and the solar depots. A city can still choose a reserve; the prototype shows the price.</p>
+
+<h3>4.5 Design levers</h3>
+<div class="two">
+  <figure>{{fleetCurve}}<figcaption>Figure 14. People evacuated by fleet size, case-study storm. VoltArk with 20 buses ({{fl20}}) beats business as usual with 24.</figcaption></figure>
+  <div>
+    <table>
+    <tr><th>Option</th><th class="n">Evacuated</th><th class="n">Power</th><th class="n">Gale night</th></tr>
+    {{leverRows}}
+    </table>
+    <p class="note">Table 2. Power options, case-study storm. None changes evacuation: lives first.</p>
+  </div>
+</div>
+<table>
+<tr><th>Input</th><th>Low → high</th><th class="n">Evacuated</th><th class="n">Essential load powered</th></tr>
+{{sensRows}}
+</table>
+<p class="note">Table 3. Sensitivity of VoltArk to one input at a time, case-study storm. Fleet size and the share of residents who need a bus drive evacuation; solar, the depot banks and the shelter packs drive power.</p>
 
 <h2 class="pb">5. Feasibility study</h2>
 <h3>5.1 Technical feasibility</h3>
 <ul>
   <li><b>No new vehicles.</b> VoltArk uses buses the city already owns, in hours when they would otherwise be parked.</li>
-  <li><b>Export hardware exists.</b> Bidirectional power transfer is standardised in ISO 15118-20 [7], and US research has studied electric school buses as backup power for schools and shelters. A 2025 study found such buses cannot carry a whole school's load alone and recommends smart load management and other sources [8, 9]; VoltArk is designed around exactly that: essential loads first, comfort loads only from surplus, and solar recharging.</li>
-  <li><b>Not every bus supports export today.</b> Cities should require bidirectional capability, or an export inverter, in new tenders; for existing buses a portable bidirectional DC unit is used. This is the main technical risk and is why the pilot starts small.</li>
-  <li><b>Battery wear is negligible.</b> A storm adds a few deep cycles per year to a battery rated for thousands.</li>
-  <li><b>The software is ready to pilot.</b> The dispatcher runs in a browser in seconds. The two inputs that must be replaced for a real city are the road network (for example from OpenStreetMap) and depth grids from the official flood forecast.</li>
+  <li><b>Export hardware exists.</b> Bidirectional power transfer is standardised in ISO 15118-20 [7], and US research has studied electric school buses as backup power for schools and shelters. A 2025 study found such buses cannot carry a whole school's load alone and recommends load management and other sources [8, 9]; VoltArk is designed around exactly that: essential loads first, comfort loads only from surplus, stationary packs and solar recharging.</li>
+  <li><b>Not every bus supports export today.</b> Cities should require bidirectional capability, or an export inverter, in new tenders; for existing buses a portable bidirectional DC unit is used. This is the main technical risk, and why the pilot starts small.</li>
+  <li><b>Second-life storage is a known step.</b> Packs retired from buses keep most of their capacity; VoltArk assumes a retired 250 kWh pack provides 150 kWh of usable storage after testing and regrouping, with its own battery management system.</li>
+  <li><b>Battery wear is small.</b> A storm adds a few deep cycles a year to bus batteries rated for thousands.</li>
+  <li><b>The software is ready to pilot.</b> The dispatcher runs in a browser in seconds. For a real city, replace the road network (for example from OpenStreetMap), the stop and site lists, and the flood forecast with the official depth grids and live gauges.</li>
 </ul>
 <h3>5.2 Estimated costs</h3>
 <table>
@@ -158,48 +216,49 @@ a{color:#0b3d5c}
 {{costRows}}
 <tr class="tot"><td>Total for the case-study city</td><td></td><td></td><td class="n">{{total}} ({{totalUsd}})</td></tr>
 </table>
-<p class="note">Planning estimates, to be replaced with local quotes; US$ at ₹84. The solar is a normal depot investment that pays for itself in about {{payback}} years by charging buses every day (4.5 kWh per kWp per day, ₹7 per kWh avoided). The storm-only part of the investment is {{nonSolar}} ({{nonSolarUsd}}), about {{perResident}} per resident of the evacuation zone or {{perBus}} per bus.</p>
+<p class="note">Planning estimates, to be replaced with local quotes; US$ at ₹84. The depot solar ({{solar}}) is a normal depot investment that pays for itself in about {{payback}} years by charging buses every day (4.5 kWh per kWp per day, ₹7 per kWh avoided). Everything storm-specific costs {{stormOnly}} ({{stormOnlyUsd}}), about {{perResident}} ({{perResidentUsd}}) per resident of the evacuation zone, once.</p>
 <h3>5.3 Maintenance</h3>
 <ul>
-  <li>Before every cyclone season: test each export unit and site inlet, check earthing and changeover interlocks, update the road network and site list.</li>
-  <li>Twice a year: a drill in which a few buses power a shelter for two hours and the dispatcher is run on a recent forecast.</li>
+  <li>Before every cyclone season: test each export unit, site inlet and shelter pack; check earthing, RCDs and changeover interlocks; update the road network, stop list and site list.</li>
+  <li>Twice a year: a drill in which a few buses power a shelter for two hours and the dispatcher is run on a recent forecast; drivers practise the ramp-first boarding order.</li>
+  <li>Shelter packs and depot banks: monthly state-of-health check through their battery management systems; replace modules as they age.</li>
   <li>Solar: routine depot maintenance (cleaning, inverter checks), funded by the electricity it saves.</li>
 </ul>
 <h3>5.4 Implementation plan</h3>
 <ol>
-  <li><b>Months 0–3: data and design.</b> With the city bus operator and the disaster management authority: import the road network and shelter list, connect the flood forecast, agree site loads and priorities.</li>
-  <li><b>Months 3–9: pilot.</b> Fit 10 buses with export capability and 5 shelters with inlets; run a full drill before the monsoon.</li>
-  <li><b>Year 2: city-wide.</b> All buses and critical sites, depot solar, VoltArk added to the evacuation standard operating procedure.</li>
-  <li><b>Year 3 onwards: replicate.</b> Other coastal and flood-prone cities with electric bus fleets; bidirectional capability written into bus tenders.</li>
+  <li><b>Months 0–3: data and design.</b> With the city bus operator, the electricity utility and the disaster management authority: import the road network and shelter list, connect the flood forecast and gauges, agree site loads and priorities.</li>
+  <li><b>Months 3–9: pilot.</b> Fit 10 buses with export capability, 5 shelters with inlets and packs, and run a full drill before the monsoon.</li>
+  <li><b>Year 2: city-wide.</b> All buses and critical sites, depot solar and banks, VoltArk written into the evacuation standard operating procedure.</li>
+  <li><b>Year 3 onwards: replicate.</b> Other coastal and flood-prone cities with electric bus fleets; bidirectional capability and second-life use written into bus tenders.</li>
 </ol>
 <h3>5.5 Risks and mitigations</h3>
 <table>
 <tr><th>Risk</th><th>Mitigation</th></tr>
-<tr><td>Flood forecast is wrong</td><td>Safety margin on every route; drivers also avoid visible water; tested at +25% flood with no buses trapped.</td></tr>
-<tr><td>Bus cannot export power</td><td>Portable bidirectional DC units; export capability in future tenders.</td></tr>
-<tr><td>Back-feeding the dead grid</td><td>Mechanical interlock on the changeover switch; drills; utility sign-off.</td></tr>
+<tr><td>Flood forecast is wrong</td><td>Gauge correction every 15 minutes, a safety margin on every route, drivers also avoid visible water; tested at up to 35% worse than forecast with no bus trapped.</td></tr>
+<tr><td>Bus cannot export power</td><td>Portable bidirectional DC units; export capability in future tenders; shelter packs keep essential load running meanwhile.</td></tr>
+<tr><td>Back-feeding the dead grid</td><td>Mechanical interlock on the changeover switch; anti-islanding in every inverter; drills; utility sign-off.</td></tr>
+<tr><td>Second-life pack failure or fire</td><td>Tested and regrouped LFP modules, battery management system, ventilated enclosure outside the sleeping hall, fire detection.</td></tr>
 <tr><td>Drivers unavailable</td><td>Pre-assigned crews and shelter places for their families, as in existing evacuation plans.</td></tr>
-<tr><td>Depot floods</td><td>Depots and solar on ground the forecast keeps dry; buses leave before the gale.</td></tr>
+<tr><td>Depot floods</td><td>Depots and solar on ground the design storm keeps dry; buses leave before the gale.</td></tr>
 </table>
 
 <h2>6. Affordability and sustainability</h2>
-<p>VoltArk reuses an asset cities are already buying with public money. In the case study it replaces {{diesel}} litres of diesel and {{co2}} tonnes of CO₂ per storm, without fuel convoys on damaged roads. The solar that recharges buses during an outage cuts depot electricity bills on every other day of the year. Everything outside the solar costs {{nonSolar}}, a one-off investment that serves every future storm.</p>
+<p>VoltArk reuses assets cities are already buying with public money, and gives the fleet's worn-out batteries a second life instead of an early recycling bill. In the case study it replaces {{diesel}} litres of diesel and {{co2}} tonnes of CO₂ per storm, without fuel convoys on damaged roads. The solar that recharges buses during an outage cuts depot electricity bills on every other day of the year. The storm-specific investment, {{stormOnly}}, is one-off and serves every future storm.</p>
 
 <h2>7. Inclusiveness, scalability and impact</h2>
 <ul>
-  <li><b>Designed for the people most often left behind.</b> Residents without cars, older people and people with disabilities are the bus-dependent group. VoltArk prioritises them in dispatch and boarding, and uses the step-free access of low-floor electric buses.</li>
+  <li><b>Designed for the people most often left behind.</b> Residents without cars, older people and people with disabilities depend on buses. VoltArk serves the stops that flood first, boards people who need help first using the step-free access of low-floor electric buses, and reports who is left behind in every neighbourhood.</li>
   <li><b>Power where it protects people.</b> Lighting at night makes shelters safer, especially for women and children; medical fridges and oxygen concentrators keep running; phones stay charged and towers stay up so families can reach each other and the authorities.</li>
   <li><b>Scales with fleets that already exist.</b> Any city with electric buses, a flood forecast and a shelter list can use it: 10,000 new e-buses in India alone, and any other coastal or flood-prone city that is electrifying its buses.</li>
-  <li><b>Open source.</b> The model runs in any browser, so a disaster authority can try it on its own data before spending anything.</li>
-  <li><b>Measurable.</b> People evacuated, people left behind, buses trapped, bus-hours in high wind, and kWh of essential load served are all reported for every plan.</li>
+  <li><b>Open and measurable.</b> The model runs in any browser, so a disaster authority can try it on its own data before spending anything. People evacuated, people left behind by neighbourhood, buses trapped, bus-hours in high wind, and kWh of essential load served are reported for every plan.</li>
 </ul>
 
 <h2>8. Limitations and next steps</h2>
 <ul>
-  <li>The city and storm are synthetic; the next step is a real city's road network and an official flood hindcast (for example Cyclone Fani or Dana) to validate against what happened.</li>
+  <li>The city and storms are synthetic. The next step is a real city's road network and an official flood hindcast (for example Cyclone Fani or Dana) to compare with what happened.</li>
+  <li>Forecast error is modelled as a uniform scaling of the flood, which gauges reveal quickly; real errors are messier, which is why the safety margin stays.</li>
   <li>Traffic is modelled as speed factors, not individual vehicles; evacuation traffic jams could be added with a traffic simulator.</li>
-  <li>The midday power gap can be narrowed by staggering solar charging across buses.</li>
-  <li>Costs are planning estimates and must be replaced by quotes.</li>
+  <li>Costs, readiness of evacuees and second-life capacity are planning assumptions to be replaced by local data and quotes.</li>
 </ul>
 
 <h2>References</h2>
@@ -214,6 +273,8 @@ a{color:#0b3d5c}
   <li>Pacific Northwest National Laboratory (2025). Electric school bus potential for resilience. pnnl.gov/publications/electric-school-bus-potential-resilience</li>
   <li>OSTI (2025). Resilience and environmental benefits of electric school buses as backup power. osti.gov/pages/biblio/2479993</li>
   <li>United Nations. Decade of Sustainable Transport 2026–2035. sdgs.un.org/un-decade-sustainable-transport-2026-2035</li>
+  <li>Bureau of Indian Standards. IS 17017 (Part 1): Electric vehicle conductive charging system, general requirements (adopted from IEC 61851-1).</li>
+  <li>Central Electricity Authority, Government of India (2023). CEA (Measures relating to Safety and Electric Supply) Regulations, 2023. cea.nic.in</li>
 </ol>
 
 <h2>Use of AI</h2>

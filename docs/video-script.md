@@ -1,49 +1,126 @@
-# VoltArk: 5-minute video
+# VoltArk: the video
 
-The video runs about 4 min 50 s in three parts:
+`video/VoltArk-video.mp4` (or `.webm`) is made automatically from the prototype. It runs **4 min 25 s**, with narration and English captions burned in, so the subtitle rule is met. That leaves about 30 seconds for a team introduction within the 5-minute limit.
 
-1. 0:00–0:35, on camera: the team introduces itself.
-2. 0:35–4:35, screen recording: the prototype's built-in tour. It has English captions on screen, so the subtitle rule is already met.
-3. 4:35–4:50, closing card: the team photo and the prototype link.
+Every frame is drawn by the same model and map renderer as the prototype, so nothing shown is staged: the buses, the flood, the numbers and the charts are the simulation.
 
-## Before recording
+## Add the team introduction (recommended, about 30 s)
 
-1. Open the prototype in Chrome, either from the published link or by opening `index.html`. Make the window full screen (F11) at 1280×800 or larger.
-2. Wait until the headline numbers appear.
-3. Choose who narrates. Each team member reading their own part sounds best, so leave "Narrate with voice" off and read the captions as they appear. If you want the built-in voice instead, tick "Narrate with voice".
-4. Start recording. Either:
-   - Press Win+Alt+R (Xbox Game Bar), which records the active window with its sound.
-   - Or open Snipping Tool, choose Record and select the browser window. Turn on the microphone and/or system audio.
-5. Click "Play the 5-minute tour". It moves the clock, switches strategies and scrolls by itself, and lasts about 4 minutes. To stop early, press Esc.
+1. Record a short clip on a phone: each member gives their name and field, and the lead says "We are team ..., and this is VoltArk."
+2. Open Clipchamp, which is built into Windows 11.
+3. Put the clip first and `video/VoltArk-video.mp4` after it.
+4. Add the team photo for 3 seconds at the end.
+5. Export at 1080p.
 
-## Part 1: team intro (on camera, about 35 s)
+Keep the total under 5:00.
 
-> Hello, we are team ______, from ______. I'm ______, an engineering student and the team lead, and with me are ______, ______ and ______.
-> Our entry, VoltArk, answers Challenge 4: resilient transport. Our question was simple. When a cyclone hits a coastal city, can the same electric buses that evacuate people also keep the lights on afterwards?
+## Script
 
-## Part 2: tour narration
+### 0:00–0:25 · Title
 
-The captions appear in this order. The numbers come from the default case study.
+*Shows:* Title card over the city map.
 
-1. **Problem (about 22 s).** When a cyclone heads for a coastal city, two things go wrong at once. People without cars must be moved before the water rises. And after landfall the power goes out for days, at the very shelters where those people are waiting. This is VoltArk: one electric bus fleet, two jobs.
-2. **Flood clock (about 28 s).** This synthetic city has 766,698 residents, a river and a low shoreline. 27,259 people in the evacuation zone need a bus. Watch the roads. Each one gets a flood clock: the time the forecast says the water will pass thirty centimetres, the deepest a bus can safely drive through. Orange roads close within two hours. Red roads are already under water.
-3. **Business as usual (about 26 s).** First, business as usual. Buses go to the nearest crowd, and drivers avoid only the water they can see. The coastal streets that flood first are reached too late. 2,244 people are left behind, 1 bus is cut off by water with 68 passengers aboard, and some buses are still driving when gale-force winds arrive.
-4. **VoltArk evacuation (about 28 s).** Now VoltArk. The dispatcher sends buses first to the stops whose flood clock runs out soonest, checks every route against the forecast with a safety margin, and boards wheelchair users and older people first, using the ramps of low-floor electric buses. 98.3% of people get out, including 97.8% of the most vulnerable, and no bus is caught by water.
-5. **Grid off (about 19 s).** At 10 at night, six hours before landfall, the utility switches the grid off. VoltArk has held back 25% of every battery. Before the winds arrive, buses park at cyclone shelters, health centres, water pumps and telecom towers: the places a city cannot afford to lose.
-6. **Energize (about 34 s).** After landfall, each bus powers its site through a bidirectional charger or an export inverter. Essential loads come first: medical fridges, lights at night, phone charging, and water pumping in supply hours. Fans run only on surplus. When a bus runs low and roads reopen, it recharges at a solar depot and returns. Over 72 hours the fleet keeps 63% of essential load powered: 6.5 megawatt-hours that would otherwise need 1,962 litres of diesel trucked in over broken roads.
-7. **Comparison (about 12 s).** Side by side: VoltArk evacuates 1,785 more people than business as usual, traps no buses, and turns a parked fleet into the city's backup grid.
-8. **Trade-off (about 24 s).** Every kilowatt-hour spent driving is one that cannot light a shelter, and VoltArk makes that trade visible. Holding back 25% of each battery costs 122 evacuees, 0.4% of the total, and lifts essential power from 50% to 63%. The planner chooses; the model shows the price.
-9. **Cost (about 27 s).** The hardware is modest: an export kit per bus, a weatherproof socket and changeover switch at each site, and solar on depot roofs that pays for itself by charging buses every day. No new vehicles. India alone is adding ten thousand electric buses under PM e-Bus Sewa, and each one could be a lifeboat before the storm and a power bank after it.
-10. **Close (about 18 s).** VoltArk is open source and runs in any browser. Plug in a real road network and a hydraulic flood model, and any city with an electric bus fleet can plan for its next storm. One fleet, two jobs: evacuate first, then energize.
+> When a cyclone heads for a coastal city, two things go wrong at once.
+> People without cars must be moved before the water rises.
+> And after landfall, the power goes out for days, at the very shelters where those people wait.
+> VoltArk gives one electric bus fleet both jobs, without trading a single evacuee for power.
 
-## Part 3: closing card (about 15 s)
+### 0:25–1:01 · The city and the flood clock
 
-Show the team photo with this text over it:
+*Shows:* Map, VoltArk, 08:00 to 21:00 on day 1: flood clock colours the roads.
 
-> VoltArk, an entry to the 2027 WFEO Hackathon, Challenge 4. Prototype: [link]
+> This simulated coastal city has 767,000 people, a river and a low shoreline.
+> 27,000 people in the flood zone have no way out except a bus.
+> VoltArk turns the flood forecast into a flood clock: the time each road will pass 30 centimetres of water, the deepest a bus can safely wade.
+> Orange roads close within two hours. Red roads are already under water.
+> Every 15 minutes, tide and river gauges correct the clock.
 
-## Editing
+### 1:01–1:28 · Business as usual
 
-If the recording runs past 5:00, trim the pauses between captions. The Windows Clipchamp editor is enough for this.
+*Shows:* Map, business as usual, until just after the gale starts: a bus is cut off on the coast.
 
-Music must be copyright-free or properly licensed, or leave it out.
+> First, business as usual.
+> Buses go to the nearest crowd, and drivers avoid only the water they can see.
+> The coastal streets that flood first are reached too late.
+> 2,244 people are left behind, a bus is cut off with 68 passengers aboard, and buses are still driving when gale-force winds arrive.
+
+### 1:28–1:57 · VoltArk evacuates
+
+*Shows:* Map, VoltArk: the coastal stops empty first, no bus trapped.
+
+> Now VoltArk, on the same storm with the same 24 buses.
+> Buses go first to the stops whose clock runs out first, and every trip is checked against the forecast with a safety margin.
+> Wheelchair users and older people board first, using the ramps of low-floor electric buses.
+> 98.8 percent of people get out, and no bus is caught by water or wind.
+
+### 1:57–2:18 · The gale night
+
+*Shows:* Map, VoltArk, the gale night: shelters run on their own packs (dim yellow).
+
+> Lives come first, so evacuation may spend every kilowatt-hour it needs, and the buses reach the gale almost empty.
+> So each shelter keeps one retired bus battery, charged from the grid before the storm.
+> It carries the gale night, when nothing may drive.
+
+### 2:18–2:45 · The relay
+
+*Shows:* Map, VoltArk, day 2 to day 4: buses power every site (bright yellow).
+
+> When the wind drops, the buses become energy couriers.
+> They recharge at the depots from rooftop solar and second-life battery banks, then power whichever site is darkest.
+> Essential loads come first: medical fridges, lights, phone charging and water.
+> 78 percent of essential load stays powered through a 72-hour blackout.
+
+### 2:45–3:08 · 60 storms
+
+*Shows:* Big numbers and one dot per storm for each strategy.
+
+> One storm proves little, so we ran 60 different storms.
+> Business as usual trapped 213 buses, with nearly 11,000 people aboard.
+> VoltArk never trapped a bus, never drove in the gale, and evacuated more people in 58 of the 60 storms.
+
+### 3:08–3:22 · Who is left behind
+
+*Shows:* Bars: people left behind on the coast and among people who need help boarding.
+
+> It is also fairer.
+> Business as usual leaves 14 percent of the coastal settlements behind, the neighbourhoods that flood first.
+> VoltArk leaves under 2 percent.
+
+### 3:22–3:34 · Schedule, trip sheets, text messages
+
+*Shows:* Schedule of all 24 buses, trip sheet for Bus 1, text message to the stop.
+
+> Every decision becomes an instruction: a schedule for every bus, a trip sheet for every driver, and a text message telling each stop when its bus will come.
+
+### 3:34–3:54 · Electrical design
+
+*Shows:* Single-line diagram.
+
+> The hardware is simple and safe.
+> A 40 kilowatt bidirectional unit connects the bus to a weatherproof inlet above flood level.
+> An interlocked changeover switch means neither the bus nor the shelter battery can ever feed the dead grid and endanger line crews.
+
+### 3:54–4:25 · Cost and close
+
+*Shows:* Costs, then "VoltArk: Evacuate first, then energize.".
+
+> There are no new vehicles to buy.
+> Everything storm-specific costs about 240 rupees per resident of the evacuation zone, and the depot solar pays for itself in three and a half years.
+> India alone is adding 10,000 electric buses.
+> Each one could be a lifeboat before the storm, and a power station after it.
+> VoltArk. Evacuate first, then energize.
+
+## Make it again
+
+The narration is Windows' built-in Microsoft Heera voice (English, India), made with `SpeechSynthesizer`. The video is recorded in the browser with `MediaRecorder` and saved by a small local server.
+
+1. Optionally, change the text in `video/script.json` and regenerate the voice files in `video/narration/` (one WAV per line, listed in `durations.json`).
+2. Start the local server from the project folder, then leave it running:
+
+   ```
+   python -I video/serve.py . 8766
+   ```
+
+3. Open http://127.0.0.1:8766/video/render.html in Chrome and press **Record the video**. To record without a visible window, run `bash video/run-render.sh` instead.
+
+Add `?at=<seconds>` to the address to check a single frame.
