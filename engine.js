@@ -50,6 +50,9 @@
     // solar relay hub
     pvKWp: 1200, pvDerate: 0.62, hubChargers: 6,
     depotStoreKWh: 1000,    // second-life battery bank at each depot (retired bus packs), full when the grid goes off
+    shelterPackKWh: 150,    // one retired bus pack at each shelter, full when the grid goes off; carries the gale night
+    shelterPackKW: 20,      // its inverter rating
+    packChargeAbove: 0.5,   // a bus tops up the pack only while it holds more than this share of a full battery
     storeKW: 300, storeEff: 0.92,
     inverterEff: 0.93,
     // comparison
@@ -76,7 +79,7 @@
     },
     voltark: {
       key: 'voltark', label: 'VoltArk',
-      blurb: 'Lives first: flood-clock evacuation that may use every kWh it needs. Each bus with nothing left to evacuate then parks at a shelter or critical site and powers it, recharging from depot solar.',
+      blurb: 'Lives first: flood-clock evacuation may use every kWh it needs. A retired bus battery at each shelter carries the gale night; then buses recharge from depot solar and banks and power whichever site is darkest.',
       plan: true, power: true, reserve: null, // null: use P.reserve
     },
   };
@@ -464,6 +467,8 @@
     const K = { evacuated: 0, evacuatedV: 0, trapped: 0, trappedV: 0, stranded: 0, storm: 0, lastDrop: 0, busKm: 0, evacKWh: 0, hubKWh: 0, gridKWh: 0, solarKWh: 0,
       driveEvac: 0, driveRelay: 0, exportDraw: 0, deficit: 0, peakExportKW: 0, events: [] };
     K.startKWh = buses.reduce((a, b) => a + b.soc, 0);
+    const pack = sites.map((s) => (strat.power && P.shelterPackKWh > 0 && s.type === 'shelter' ? P.shelterPackKWh : 0)); // part of the VoltArk kit
+    K.packStart = pack.reduce((a, x) => a + x, 0); K.toPacks = 0; K.packOut = 0; K.busEss = 0;
     K.level = 1;
     const note = (b, t, kind, extra) => { if (b.log.length < 200) b.log.push(Object.assign({ t, kind }, extra)); };
     const frames = [], series = [];
@@ -510,7 +515,7 @@
       const [ess] = siteDemand(P, s, Math.max(t, P.gridFail + s.backupH) + 0.01);
       const essNow = s.type === 'shelter' ? 1.0 + 0.0028 * Math.max(s.occ + s.reserved, 300) : ess;
       const mine = buses.filter((x) => x.site === s.id && x !== self);
-      const assigned = mine.reduce((a, x) => a + Math.max(0, x.soc - floorKWh), 0);
+      const assigned = mine.reduce((a, x) => a + Math.max(0, x.soc - floorKWh), 0) + pack[s.id];
       const w = s.type === 'shelter' ? s.weight + 2 * (s.occ + s.reserved) / 3000 : s.weight;
       // every site gets its first bus before any site gets a second
       return w * Math.min(Math.max(0, essNow * horizonH - assigned), usable) / (1 + 2 * mine.length);
@@ -821,26 +826,45 @@
       // shelters and critical sites
       let exportKW = 0;
       for (const s of sites) {
+        s.litNow = 0;
         const [ess, fullKW] = siteDemand(P, s, t);
         if (ess <= 0) continue;
         if (W.ac.depth[s.node * W.steps + stepOf(W, t)] > 0.5) continue; // site itself flooded: out of service
         s.essDem += ess * DT; s.fullDem += fullKW * DT;
         const here = buses.filter((b) => b.state === ST.POWER && b.site === s.id && b.soc > floorKWh);
-        if (!here.length) continue;
-        const stored = here.reduce((a, b) => a + b.soc - floorKWh, 0) * P.inverterEff;
+        const hasPack = strat.power && P.shelterPackKWh > 0 && s.type === 'shelter';
+        if (!here.length && pack[s.id] < 0.5) continue;
+        const busE = here.reduce((a, b) => a + b.soc - floorKWh, 0);
+        const stored = busE * P.inverterEff + pack[s.id] * P.storeEff;
         const leftH = P.gridFail + P.outageHours - t;
         const target = stored > ess * leftH * 1.1 ? fullKW : ess; // fans only from surplus energy
-        const served = Math.min(here.length * P.exportKW, target);
-        let need = served * DT / P.inverterEff, drawn = 0;
+        const busCap = here.length * P.exportKW;
+        const busServe = Math.min(busCap, target);
+        // a bus with plenty of charge also tops up the shelter's own pack, so the lights stay on while it is away recharging
+        const room = hasPack ? P.shelterPackKWh - pack[s.id] : 0;
+        const packCharge = hasPack && room > 0.5 && busE > P.packChargeAbove * full * here.length ? Math.min(busCap - busServe, P.shelterPackKW, room / P.storeEff / DT) : 0;
+        let need = (busServe + packCharge) * DT / P.inverterEff, drawn = 0;
         const list = here.sort((a, b2) => a.soc - b2.soc);
         for (let j = 0; j < list.length; j++) {
           const take = Math.min(need / (list.length - j), list[j].soc - floorKWh);
           list[j].soc -= take; need -= take; drawn += take;
         }
         K.exportDraw += drawn;
-        const got = drawn * P.inverterEff / DT;
+        const gotBus = drawn * P.inverterEff / DT;
+        const toLoad = Math.min(gotBus, busServe);
+        const toPack = Math.max(0, gotBus - toLoad);
+        if (toPack > 0) { pack[s.id] = Math.min(P.shelterPackKWh, pack[s.id] + toPack * DT * P.storeEff); K.toPacks += toPack * DT; }
+        // the pack covers what the buses cannot
+        let fromPack = 0;
+        if (pack[s.id] > 0.01 && toLoad < target - 1e-9) {
+          fromPack = Math.max(0, Math.min(P.shelterPackKW, target - toLoad, pack[s.id] * P.storeEff / DT));
+          pack[s.id] -= fromPack * DT / P.storeEff; K.packOut += fromPack * DT;
+        }
+        const got = toLoad + fromPack;
         exportKW += got;
+        K.busEss += Math.min(toLoad, ess) * DT;
         s.essSrv += Math.min(got, ess) * DT; s.fullSrv += Math.max(0, got) * DT;
+        s.litNow = got > 0 ? (toLoad > 0 ? 1 : 2) : 0;
         if (got > 0 && s.firstPower === Infinity) s.firstPower = t;
       }
       if (exportKW > K.peakExportKW) K.peakExportKW = exportKW;
@@ -877,8 +901,7 @@
         const bb = new Float32Array(buses.length * 5);
         buses.forEach((b, j) => { const [x, y] = position(b, t); bb.set([x, y, b.state, b.load, b.soc / full], j * 5); });
         const waiting = new Int32Array(stops.length); stops.forEach((s, j) => { waiting[j] = s.need - s.boarded; });
-        const lit = new Uint8Array(sites.length);
-        for (const b of buses) if (b.state === ST.POWER && b.site >= 0 && b.soc > floorKWh && siteDemand(P, sites[b.site], t)[0] > 0) lit[b.site] = 1;
+        const lit = new Uint8Array(sites.length); sites.forEach((s, j) => { lit[j] = s.litNow || 0; }); // 1 bus, 2 shelter pack
         frames.push({ t, buses: bb, waiting, lit, occ: sites.map((s) => s.occ) });
       }
       if (t >= nextSeries - 1e-9) {
@@ -919,6 +942,8 @@
       start: K.startKWh, grid: K.gridKWh, solar: K.solarKWh, bank: K.storeKWh || 0, bankIn: K.bankInKWh || 0,
       driveEvac: K.driveEvac, driveRelay: K.driveRelay, delivered: K.exportDraw * P.inverterEff, losses: K.exportDraw * (1 - P.inverterEff),
       end: buses.reduce((a, b) => a + b.soc, 0), deficit: K.deficit,
+      busEss: K.busEss, toPacks: K.toPacks,
+      packs: { start: K.packStart, fromBuses: K.toPacks, served: K.packOut, end: pack.reduce((a, x) => a + x, 0) },
     };
     const trips = buses.reduce((a, b) => a + b.trips.length, 0);
     const kpi = {
@@ -998,11 +1023,31 @@
     return storms.map((st) => {
       const q = Object.assign({}, P, st); const r = {};
       for (const k of Object.keys(STRATEGIES)) {
-        const kp = simulate(q, k).kpi;
-        r[k] = { evac: kp.evacuated / kp.needTotal, left: kp.leftBehind, trapped: kp.busesStranded, trappedP: kp.trapped, storm: kp.stormBusH, cov: kp.essCoverage, limit: kp.limit, need: kp.needTotal };
+        const run = simulate(q, k), kp = run.kpi;
+        let d = 0, sv = 0; for (const x of run.series) if (x.t >= run.P.windStop && x.t < run.P.windResume) { d += x.essDemKW; sv += x.essSrvKW || 0; }
+        r[k] = { evac: kp.evacuated / kp.needTotal, left: kp.leftBehind, trapped: kp.busesStranded, trappedP: kp.trapped, storm: kp.stormBusH, cov: kp.essCoverage, gale: d > 0 ? sv / d : 0, limit: kp.limit, need: kp.needTotal };
       }
       return { storm: st, r };
     });
+  }
+
+  // ---------- cost model (planning estimates in INR, shared by the page and the report) ----------
+  function costModel(P0, nSites, nShelters = 10) {
+    const P = Object.assign({}, DEFAULTS, P0);
+    const rows = [
+      { item: 'Bidirectional DC unit (40 kW) fixed at each site, plus 4 portable spares', qty: nSites + 4, unit: 'units', each: 1200000, storm: true },
+      { item: 'Weatherproof inlet, interlocked changeover switch and earthing at each site', qty: nSites, unit: 'sites', each: 150000, storm: true },
+      { item: 'Rooftop and car-park solar at the two depots', qty: P.pvKWp, unit: 'kWp', each: 40000, storm: false },
+      { item: "Second-life battery banks at the depots, repurposed from retired bus packs", qty: 2 * P.depotStoreKWh, unit: 'kWh', each: 8000, storm: true },
+      { item: `Second-life pack (${P.shelterPackKWh} kWh) and ${P.shelterPackKW} kW hybrid inverter at each shelter`, qty: P.shelterPackKWh > 0 ? nShelters : 0, unit: 'shelters', each: P.shelterPackKWh * 8000 + 150000, storm: true },
+      { item: 'Grid-forming inverters and controls so the depots run without the grid', qty: 2, unit: 'depots', each: 2500000, storm: true },
+      { item: 'Planning software set-up, driver training and two drills (first year)', qty: 1, unit: 'programme', each: 2000000, storm: true },
+    ].filter((r) => r.qty > 0);
+    const total = rows.reduce((a, r) => a + r.qty * r.each, 0);
+    const stormOnly = rows.filter((r) => r.storm).reduce((a, r) => a + r.qty * r.each, 0);
+    const solar = total - stormOnly;
+    const solarSaving = P.pvKWp * 4.5 * 365 * 7;
+    return { rows, total, stormOnly, solar, solarSaving, payback: solarSaving > 0 ? solar / solarSaving : null };
   }
 
   function depthAt(W, node, t, actual) {
@@ -1010,5 +1055,5 @@
     return f.depth[node * W.steps + stepOf(W, t)];
   }
 
-  return { DEFAULTS, STRATEGIES, SITE_TYPES, STORMS, ST, buildWorld, simulate, compare, frontier, sampleStorms, ensemble, timeline, depthAt, clockOf, closedNow, hazards, readyShare, solarKW, condition, siteDemand, DT, FS };
+  return { DEFAULTS, STRATEGIES, SITE_TYPES, STORMS, ST, buildWorld, simulate, compare, frontier, sampleStorms, ensemble, timeline, costModel, depthAt, clockOf, closedNow, hazards, readyShare, solarKW, condition, siteDemand, DT, FS };
 }));

@@ -91,3 +91,49 @@ test('runs are deterministic', () => {
   const a = V.simulate({}, 'voltark').kpi, b = V.simulate({}, 'voltark').kpi;
   assert.deepStrictEqual(a, b);
 });
+
+test('every kWh is accounted for: bus batteries and shelter packs balance', () => {
+  for (const r of Object.values(runs)) {
+    const L = r.kpi.ledger;
+    const inn = L.start + L.grid + L.solar + L.bank;
+    const out = L.driveEvac + L.driveRelay + L.delivered + L.losses + L.end;
+    assert.ok(Math.abs(inn - out) < 0.01, `${r.strat.key}: ${inn} in, ${out} out`);
+    const K = L.packs, eff = V.DEFAULTS.storeEff;
+    assert.ok(Math.abs(K.start + K.fromBuses * eff - K.served / eff - K.end) < 0.01, `${r.strat.key} packs`);
+    assert.ok(L.busEss + L.toPacks <= L.delivered + 1e-6);
+  }
+});
+
+test('nobody beats the physical limit: people left behind are never fewer than those no safe plan could reach', () => {
+  for (const r of Object.values(runs)) assert.ok(r.kpi.leftBehind >= r.kpi.limit, `${r.strat.key}: ${r.kpi.leftBehind} < ${r.kpi.limit}`);
+});
+
+test('lives first: VoltArk evacuates exactly as many people as the flood clock alone, and traps no bus in any storm preset', () => {
+  for (const [k, st] of Object.entries(V.STORMS)) {
+    const R = V.compare(st.p);
+    assert.strictEqual(R.voltark.kpi.evacuated, R.clock.kpi.evacuated, k);
+    assert.strictEqual(R.voltark.kpi.busesStranded, 0, k);
+    assert.ok(R.voltark.kpi.stormBusH < 0.05, k);
+    assert.ok(R.voltark.kpi.evacuated > R.usual.kpi.evacuated, k);
+  }
+});
+
+test('gauges reveal a worse flood and the planner re-checks every route on a worse flood clock', () => {
+  const r = V.simulate({ forecastError: 0.3 }, 'voltark');
+  assert.ok(r.kpi.floodLevel >= 1.3, String(r.kpi.floodLevel));
+  assert.strictEqual(r.kpi.busesStranded, 0);
+  assert.ok(r.events.some((e) => e.text.startsWith('Gauges read')));
+});
+
+test('shelter packs light the gale night without costing an evacuee', () => {
+  const withPacks = runs.voltark, without = V.simulate({ shelterPackKWh: 0 }, 'voltark');
+  const gale = (r) => { let d = 0, s = 0; for (const x of r.series) if (x.t >= r.P.windStop && x.t < r.P.windResume) { d += x.essDemKW; s += x.essSrvKW || 0; } return s / d; };
+  assert.strictEqual(withPacks.kpi.evacuated, without.kpi.evacuated);
+  assert.ok(gale(withPacks) > gale(without) + 0.3, `${gale(withPacks)} vs ${gale(without)}`);
+  assert.ok(withPacks.kpi.essCoverage > without.kpi.essCoverage);
+});
+
+test('storm samples are reproducible', () => {
+  assert.deepStrictEqual(V.sampleStorms(5, 11), V.sampleStorms(5, 11));
+  assert.notDeepStrictEqual(V.sampleStorms(5, 11), V.sampleStorms(5, 12));
+});

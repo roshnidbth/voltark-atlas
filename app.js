@@ -1,47 +1,77 @@
 {
   const V = window.VoltArk;
+  const M = window.VoltArkMap;
+  const A = window.VOLTARK_ANALYSIS || null;
   const ST = V.ST;
   const $ = (s) => document.querySelector(s);
+  const KS = ['usual', 'clock', 'voltark'];
   const COL = { usual: '#9aa9a7', clock: '#7fb3ff', voltark: '#ffe14d' };
-  const STORE = 'voltark-inputs-v1';
+  const LABEL = { usual: 'Business as usual', clock: 'Flood clock only', voltark: 'VoltArk' };
+  const AREA = { coast: 'Coastal settlements', river: 'Riverbank settlements', lowland: 'Low-lying inland' };
+  const STORE = 'voltark-inputs-v2';
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const nf = new Intl.NumberFormat('en-GB');
   const fmt = (n) => nf.format(Math.round(n));
   const pct = (v, d = 0) => (100 * v).toFixed(d) + '%';
+  const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const dur = (h) => { const m = Math.round(h * 60), Hh = Math.floor(m / 60), Mi = m % 60; return Hh ? `${Hh} h ${String(Mi).padStart(2, '0')} min` : `${Mi} min`; };
+  const inr = (v) => (v >= 1e7 ? `₹${(v / 1e7).toFixed(2)} crore` : v >= 1e5 ? `₹${(v / 1e5).toFixed(1)} lakh` : `₹${fmt(v)}`);
 
   const FIELDS = [
     { k: 'buses', label: 'Electric buses in the fleet', min: 8, max: 48, step: 1, f: (v) => v, note: 'City buses taken off normal service for the evacuation.' },
     { k: 'batteryKWh', label: 'Battery per bus', min: 150, max: 350, step: 10, f: (v) => v + ' kWh', note: 'Indian 12 m e-buses mostly carry 150–250 kWh.' },
-    { k: 'reserve', label: 'Battery held back for power', min: 0, max: 0.7, step: 0.05, f: (v) => pct(v), note: 'VoltArk only. More keeps sites powered longer but can cost evacuees.' },
-    { k: 'exportKW', label: 'Export power per bus', min: 10, max: 80, step: 5, f: (v) => v + ' kW', note: 'Rating of the bidirectional charger or on-board inverter.' },
+    { k: 'exportKW', label: 'Export power per bus', min: 10, max: 80, step: 5, f: (v) => v + ' kW', note: 'Rating of the bidirectional DC unit at each site.' },
     { k: 'pvKWp', label: 'Solar on depot roofs', min: 0, max: 3000, step: 100, f: (v) => fmt(v) + ' kWp', note: 'Recharges buses in daylight while the grid is down.' },
+    { k: 'depotStoreKWh', label: 'Second-life bank per depot', min: 0, max: 3000, step: 250, f: (v) => fmt(v) + ' kWh', note: 'Retired bus packs: full when the grid goes off, refilled by spare solar.' },
+    { k: 'shelterPackKWh', label: 'Second-life pack per shelter', min: 0, max: 300, step: 25, f: (v) => fmt(v) + ' kWh', note: 'One retired bus battery: carries the gale night, when no bus can move.' },
     { k: 'outageHours', label: 'Grid outage', min: 24, max: 120, step: 6, f: (v) => v + ' h', note: 'From the pre-emptive shutdown to restoration.' },
-    { k: 'forecastError', label: 'Flood worse than forecast', min: -0.2, max: 0.4, step: 0.05, f: (v) => (v >= 0 ? '+' : '') + pct(v), note: 'Tests how each plan copes with a bad forecast.' },
+    { k: 'forecastError', label: 'Flood worse than forecast', min: -0.2, max: 0.4, step: 0.05, f: (v) => (v >= 0 ? '+' : '') + pct(v), note: 'Gauges reveal it; the planner then re-checks every route.' },
     { k: 'safetyMargin', label: 'Flood-clock safety margin', min: 0, max: 2, step: 0.25, f: (v) => Math.round(v * 60) + ' min', note: 'How long before its forecast closure a road is dropped from plans.' },
     { k: 'needShare', label: 'Zone residents who need a bus', min: 0.05, max: 0.12, step: 0.01, f: (v) => pct(v), note: 'No car, no lift, or unable to walk to a shelter.' },
+    { k: 'reserve', label: 'Hard battery reserve', min: 0, max: 0.7, step: 0.05, f: (v) => (v ? pct(v) : 'none (lives first)'), note: 'Energy evacuation trips may not touch. Buys power, costs evacuees.' },
   ];
   const BASE = Object.fromEntries(FIELDS.map((x) => [x.k, V.DEFAULTS[x.k]]));
-
   let P = Object.assign({}, BASE);
-  try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s) for (const x of FIELDS) if (typeof s[x.k] === 'number') P[x.k] = s[x.k]; } catch (e) { /* storage unavailable */ }
+  let storm = 'severe';
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE) || 'null');
+    if (s && s.P) for (const x of FIELDS) if (typeof s.P[x.k] === 'number') P[x.k] = s.P[x.k];
+    if (s && V.STORMS[s.storm]) storm = s.storm;
+  } catch (e) { /* storage unavailable */ }
 
-  let runs = null, front = null, strat = 'voltark', t = 0, playing = false, last = 0, tour = null, view = null, staticCv = null, dirty = true;
-  const W = () => runs.voltark.W;
+  let runs = null, front = null, strat = 'voltark', t = 0, playing = false, last = 0, tour = null, view = null, staticCv = null, dirty = true, selBus = 0, srHour = -1;
   const run = () => runs[strat];
-  const frameAt = (r, tt) => r.frames[Math.max(0, Math.min(r.frames.length - 1, Math.round(tt * 12)))];
+  const H = () => runs.voltark.P.horizon;
+  const isCase = () => storm === 'severe' && FIELDS.every((x) => P[x.k] === BASE[x.k]);
+  const fullParams = () => {
+    const p = Object.assign({}, V.STORMS[storm].p, P);
+    const gf = p.gridFail != null ? p.gridFail : V.DEFAULTS.gridFail;
+    p.horizon = Math.max(96, Math.ceil((gf + p.outageHours + 2) / 12) * 12);
+    return p;
+  };
 
   // ---------- strategy picker ----------
   const seg = $('#seg');
-  seg.innerHTML = Object.values(V.STRATEGIES).map((s) => `<button type="button" role="tab" data-k="${s.key}" aria-selected="${s.key === strat}">${s.label}</button>`).join('');
+  seg.innerHTML = KS.map((k) => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === strat}">${LABEL[k]}</button>`).join('');
   seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setStrat(b.dataset.k); });
   function setStrat(k) {
-    strat = k;
+    const changed = k !== strat; strat = k;
     for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-selected', String(b.dataset.k === k));
     $('#blurb').textContent = V.STRATEGIES[k].blurb;
     dirty = true;
+    if (runs && changed) { renderGantt(); renderTrip(); renderSankey(); }
   }
 
-  // ---------- inputs ----------
+  // ---------- storms and inputs ----------
+  $('#storms').innerHTML = Object.entries(V.STORMS).map(([k, s]) => `<button type="button" role="radio" data-k="${k}" aria-checked="${k === storm}"><b>${esc(s.label)}</b><span>${esc(s.blurb)}</span></button>`).join('');
+  $('#storms').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    storm = b.dataset.k;
+    for (const x of $('#storms').querySelectorAll('button')) x.setAttribute('aria-checked', String(x.dataset.k === storm));
+    $('#f-outageHours').value = V.STORMS[storm].p.outageHours || V.DEFAULTS.outageHours;
+    syncOut();
+    $('#runmsg').textContent = 'Storm chosen: press Re-run the storm.';
+  });
   const form = $('#form');
   form.innerHTML = FIELDS.map((x) => `<div class="field"><label for="f-${x.k}">${x.label}<output id="o-${x.k}"></output></label>
     <input id="f-${x.k}" type="range" min="${x.min}" max="${x.max}" step="${x.step}" value="${P[x.k]}"><small>${x.note}</small></div>`).join('');
@@ -51,12 +81,13 @@
   syncOut();
   $('#run').addEventListener('click', () => {
     for (const x of FIELDS) P[x.k] = Number($('#f-' + x.k).value);
-    try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(STORE, JSON.stringify({ P, storm })); } catch (e) { /* ignore */ }
     compute();
   });
   $('#reset').addEventListener('click', () => {
-    P = Object.assign({}, BASE);
+    P = Object.assign({}, BASE); storm = 'severe';
     for (const x of FIELDS) $('#f-' + x.k).value = P[x.k];
+    for (const x of $('#storms').querySelectorAll('button')) x.setAttribute('aria-checked', String(x.dataset.k === storm));
     syncOut();
     try { localStorage.removeItem(STORE); } catch (e) { /* ignore */ }
     compute();
@@ -67,26 +98,31 @@
     $('#runmsg').textContent = 'Running…';
     setTimeout(() => {
       const t0 = performance.now();
-      runs = V.compare(P);
-      front = V.frontier(P, [...new Set([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, P.reserve])].sort((x, y) => x - y));
+      const pf = fullParams();
+      runs = V.compare(pf);
+      front = V.frontier(pf, [...new Set([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, P.reserve])].sort((x, y) => x - y));
       $('#busy').hidden = true;
       $('#runmsg').textContent = `${3 + front.length} full storms simulated in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
+      t = Math.min(t, H());
+      $('#scrub').max = H();
+      selBus = Math.min(selBus, runs.voltark.buses.length - 1);
       layout();
       renderAll();
       if (done) done();
     }, 40);
   }
 
-  // ---------- headline figures ----------
+  // ---------- headline ----------
   function renderFigs() {
     const u = runs.usual.kpi, v = runs.voltark.kpi;
     const figs = [
       [pct(v.evacuated / v.needTotal, 1), 'of people who need a bus are evacuated', `Business as usual: ${pct(u.evacuated / u.needTotal, 1)}`],
-      [fmt(v.leftBehind), 'people left behind', `Business as usual: ${fmt(u.leftBehind)}`],
-      [String(v.busesStranded), 'buses trapped by floodwater', `Business as usual: ${u.busesStranded}, with ${fmt(u.trapped)} people aboard`],
-      [pct(v.essCoverage), `of essential load powered through a ${P.outageHours} h blackout`, 'Business as usual: none from the fleet'],
-      [fmt(v.dieselL), 'litres of diesel not trucked in', `${(v.co2Kg / 1000).toFixed(1)} t of CO₂ avoided`],
+      [`+${fmt(v.evacuated - u.evacuated)}`, 'more people reach shelters than with business as usual', `${fmt(v.leftBehind)} left behind; at least ${fmt(v.limit)} could not be reached by any safe plan`],
+      [pct(v.essCoverage), `of essential load powered through the ${runs.voltark.P.outageHours} h blackout`, 'without trading a single evacuee for power'],
     ];
+    if (A && isCase()) figs.push(['0 of 60', 'simulated storms in which a VoltArk bus is trapped by water', `Business as usual: ${A.summary.usual.stormsWithTrapped} storms, ${fmt(A.summary.usual.busesTrapped)} buses trapped`]);
+    else figs.push([String(v.busesStranded), 'buses trapped by water', `Business as usual: ${u.busesStranded}, with ${fmt(u.trapped)} people aboard`]);
+    figs.push([fmt(v.dieselL), 'litres of diesel not trucked in', `${(v.co2Kg / 1000).toFixed(1)} t of CO₂ avoided`]);
     $('#figs').innerHTML = figs.map(([b, s, m]) => `<div class="fig"><b>${b}</b><span>${s}</span><small>${m}</small></div>`).join('');
   }
 
@@ -96,151 +132,25 @@
     if (!runs || r.width < 10) return;
     const dpr = Math.min(2, devicePixelRatio || 1);
     cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
-    const c = W().city; const x0 = -250, y0 = -250, ww = c.widthM + 500, hh = c.heightM + 900;
-    const sc = Math.min(r.width / ww, r.height / hh);
-    view = { dpr, w: r.width, h: r.height, sc, ox: (r.width - ww * sc) / 2 - x0 * sc, oy: (r.height - hh * sc) / 2 - y0 * sc };
-    buildStatic();
+    view = M.makeView(runs.voltark.W, r.width, r.height, dpr);
+    staticCv = M.drawStatic(view, runs.voltark.W);
     dirty = true;
   }
-  const X = (x) => view.ox + x * view.sc;
-  const Y = (y) => view.oy + y * view.sc;
-
-  function buildStatic() {
-    const c = W().city;
-    staticCv = document.createElement('canvas'); staticCv.width = view.w * view.dpr; staticCv.height = view.h * view.dpr;
-    const g = staticCv.getContext('2d'); g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    g.fillStyle = '#0d3550'; g.fillRect(0, 0, view.w, view.h);
-    const half = c.S * view.sc * 0.56;
-    for (const n of c.nodes) {
-      const k = Math.min(1, n.z / 8);
-      g.fillStyle = `rgb(${Math.round(20 + 26 * k)},${Math.round(50 + 34 * k)},${Math.round(54 + 26 * k)})`;
-      g.fillRect(X(n.x) - half, Y(n.y) - half, half * 2, half * 2);
-    }
-    // sea beyond the coastline
-    g.beginPath();
-    for (let x = -300; x <= c.widthM + 300; x += 50) g.lineTo(X(x), Y(c.coastY(x)));
-    g.lineTo(X(c.widthM + 300), view.h + 10); g.lineTo(X(-300), view.h + 10); g.closePath();
-    g.fillStyle = '#0d3550'; g.fill();
-    g.strokeStyle = 'rgba(127,211,255,.35)'; g.lineWidth = 1; g.stroke();
-    // river
-    g.beginPath();
-    for (let y = -300; y <= c.heightM + 600; y += 40) g.lineTo(X(c.riverX(y)), Y(y));
-    g.strokeStyle = '#1b5b84'; g.lineWidth = Math.max(3, 150 * view.sc); g.lineCap = 'round'; g.stroke();
-    g.font = '600 12px Barlow, sans-serif'; g.fillStyle = 'rgba(234,243,241,.55)';
-    g.fillText('Bay', X(c.widthM * 0.08), Y(c.heightM + 520));
-    g.fillText('River', X(c.riverX(300)) + 10, Y(300));
-  }
-
   function drawMap() {
     if (!view || !runs) return;
-    const cv = $('#map'); const g = cv.getContext('2d');
-    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(staticCv, 0, 0);
-    g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    const w = W(), c = w.city, r = run(), f = frameAt(r, t);
-    // flood water
-    const rad = c.S * view.sc * 0.62;
-    for (const n of c.nodes) {
-      const d = V.depthAt(w, n.id, t, true);
-      if (d < 0.04) continue;
-      g.fillStyle = `rgba(61,155,233,${Math.min(0.92, 0.28 + d / 1.4).toFixed(2)})`;
-      g.beginPath(); g.arc(X(n.x), Y(n.y), rad, 0, 7); g.fill();
-    }
-    // roads: open, closing within 2 h on the forecast, closed now
-    const s = Math.min(w.steps - 1, Math.floor(t * 12));
-    for (const e of c.edges) {
-      const A = c.nodes[e.a], B = c.nodes[e.b];
-      const closed = w.ac.closed[e.id * w.steps + s] === 1;
-      let soon = false;
-      if (!closed) for (let k = s; k < Math.min(w.steps, s + 24); k++) if (w.fc.closed[e.id * w.steps + k]) { soon = true; break; }
-      g.beginPath(); g.moveTo(X(A.x), Y(A.y)); g.lineTo(X(B.x), Y(B.y));
-      g.setLineDash(closed ? [4, 3] : []);
-      g.strokeStyle = closed ? '#ff6a55' : soon ? '#ff9f43' : e.kind === 'arterial' ? 'rgba(210,230,226,.62)' : 'rgba(190,215,212,.34)';
-      g.lineWidth = (e.kind === 'arterial' ? 2.4 : 1.3) + (closed || soon ? 0.6 : 0) + (e.bridge ? 1 : 0);
-      g.stroke();
-    }
-    g.setLineDash([]);
-    // waiting people
-    r.stops.forEach((st, j) => {
-      const n = c.nodes[st.node]; const k = f.waiting[j];
-      const wet = V.depthAt(w, st.node, t, true) > w.P.wadeLimit;
-      g.beginPath();
-      if (k > 0) {
-        g.arc(X(n.x), Y(n.y), 2.2 + Math.sqrt(k) * 0.33, 0, 7);
-        g.fillStyle = 'rgba(255,255,255,.88)'; g.fill();
-        if (wet) { g.strokeStyle = '#ff6a55'; g.lineWidth = 2.5; g.stroke(); }
-      } else { g.arc(X(n.x), Y(n.y), 2, 0, 7); g.fillStyle = 'rgba(255,255,255,.22)'; g.fill(); }
-    });
-    // depots
-    for (const d of w.depots) {
-      const n = c.nodes[d.node]; const x = X(n.x), y = Y(n.y);
-      g.fillStyle = '#0c2124'; g.strokeStyle = '#7fd3ff'; g.lineWidth = 2;
-      g.fillRect(x - 10, y - 10, 20, 20); g.strokeRect(x - 10, y - 10, 20, 20);
-      g.fillStyle = '#7fd3ff'; g.font = '700 12px Barlow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('D', x, y + 1);
-      const sun = V.solarKW(Object.assign({}, V.DEFAULTS, P), t) > 1;
-      g.beginPath(); g.arc(x + 12, y - 12, 4.5, 0, 7); g.fillStyle = sun ? '#ffe14d' : '#4d6466'; g.fill();
-    }
-    // shelters and critical sites
-    r.sites.forEach((site, j) => {
-      const n = c.nodes[site.node]; const x = X(n.x), y = Y(n.y);
-      const lit = f.lit[j] === 1;
-      const needs = siteNeeds(site, t);
-      g.save();
-      if (lit) { g.shadowColor = '#ffe14d'; g.shadowBlur = 16; }
-      g.fillStyle = lit ? '#ffe14d' : '#0c2124';
-      g.strokeStyle = lit ? '#ffe14d' : needs ? '#ff6a55' : '#eaf3f1';
-      g.lineWidth = 2;
-      g.beginPath();
-      if (site.type === 'shelter') g.roundRect(x - 10, y - 10, 20, 20, 4); else g.arc(x, y, 9, 0, 7);
-      g.fill(); g.stroke(); g.restore();
-      g.fillStyle = lit ? '#1b1b0a' : '#eaf3f1'; g.font = '700 12px Barlow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const glyph = site.type === 'shelter' ? site.name.slice(-1) : site.type === 'health' ? '+' : site.type === 'water' ? 'W' : 'T';
-      g.fillText(glyph, x, y + 1);
-      if (site.type === 'shelter') {
-        const occ = f.occ[j] / site.cap;
-        g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x - 10, y + 12, 20, 4);
-        g.fillStyle = '#eaf3f1'; g.fillRect(x - 10, y + 12, 20 * Math.min(1, occ), 4);
-      }
-    });
-    // buses
-    const slots = new Map();
-    const n = f.buses.length / 5;
-    for (let j = 0; j < n; j++) {
-      let x = X(f.buses[j * 5]), y = Y(f.buses[j * 5 + 1]);
-      const stt = f.buses[j * 5 + 2], load = f.buses[j * 5 + 3];
-      if (stt !== ST.MOVE) {
-        const key = Math.round(x) + ',' + Math.round(y); const i = slots.get(key) || 0; slots.set(key, i + 1);
-        const ang = i * 1.15 + 0.6, rr = 16 + 5 * Math.floor(i / 6);
-        x += Math.cos(ang) * rr; y += Math.sin(ang) * rr;
-      }
-      g.save();
-      const col = busColor(stt, load);
-      if (stt === ST.POWER) { g.shadowColor = '#ffe14d'; g.shadowBlur = 10; }
-      g.fillStyle = col; g.strokeStyle = '#06110f'; g.lineWidth = 1.2;
-      g.beginPath(); g.roundRect(x - 5.5, y - 3.5, 11, 7, 2); g.fill(); g.stroke();
-      g.restore();
-      if (stt === ST.STRANDED) {
-        g.strokeStyle = '#ff6a55'; g.lineWidth = 2.2; g.beginPath();
-        g.moveTo(x - 8, y - 8); g.lineTo(x + 8, y + 8); g.moveTo(x + 8, y - 8); g.lineTo(x - 8, y + 8); g.stroke();
-      }
-    }
-    drawOverlay(r, f);
+    const g = $('#map').getContext('2d');
+    const f = M.drawFrame(g, view, run(), t, staticCv, { highlight: selBus });
+    drawOverlay(run(), f);
   }
-
-  function busColor(stt, load) {
-    if (stt === ST.STRANDED) return '#ff6a55';
-    if (stt === ST.POWER) return '#ffe14d';
-    if (stt === ST.CHARGE || stt === ST.HUB) return '#7fd3ff';
-    if (stt === ST.PARK) return '#6f8f8c';
-    if (load > 0 || stt === ST.BOARD || stt === ST.UNLOAD) return '#ffffff';
-    return '#9fd0ff';
+  const CATS = [['e', '#9fd0ff', 'Empty, heading to a stop'], ['l', '#ffffff', 'Carrying evacuees'], ['p', '#ffe14d', 'Powering a site'], ['c', '#7fd3ff', 'Charging (grid, solar or bank)'], ['k', '#4c6b6d', 'Parked or waiting'], ['x', '#ff6a55', 'Trapped by water or flat']];
+  function cat(s, l) {
+    if (s === ST.STRANDED) return 'x';
+    if (s === ST.POWER) return 'p';
+    if (s === ST.CHARGE || s === ST.HUB) return 'c';
+    if (s === ST.PARK || s === ST.WAIT) return 'k';
+    if (l > 0 || s === ST.BOARD || s === ST.UNLOAD) return 'l';
+    return 'e';
   }
-  function siteNeeds(site, tt) {
-    const p = run().P;
-    if (tt < p.gridFail + site.backupH || tt >= p.gridFail + p.outageHours) return false;
-    return site.type !== 'shelter' || site.occ > 0;
-  }
-
   function drawOverlay(r, f) {
     const p = r.P;
     const { day, hour } = V.clockOf(p, t);
@@ -255,34 +165,40 @@
       `<span class="badge ${gale ? 'bad' : ''}">${gale ? 'Gale: every bus must be parked' : t < p.windStop ? `Driving allowed for ${dur(p.windStop - t)}` : 'Roads open to buses'}</span>`,
       `<span class="badge">${pct(ser.closed)} of roads under water</span>`,
     ].join('');
-    // live numbers
     let waiting = 0; for (const k of f.waiting) waiting += k;
     let energy = 0; const nb = f.buses.length / 5; for (let j = 0; j < nb; j++) energy += f.buses[j * 5 + 4];
-    const needSites = r.sites.filter((s) => siteNeeds(s, t)).length;
-    const litN = f.lit.reduce((a, b) => a + b, 0);
+    const needSites = r.sites.filter((s) => M.siteNeeds(p, s, t)).length;
+    const litN = f.lit.reduce((a, b) => a + (b ? 1 : 0), 0);
     $('#live').innerHTML = [
       [fmt(ser.evacuated), 'people in shelters'],
       [fmt(waiting), t < p.windStop ? 'still waiting at stops' : 'left behind in the flood zone'],
-      [fmt(energy * p.batteryKWh / 1000) + ' MWh', 'left in the fleet'],
+      [(energy * p.batteryKWh / 1000).toFixed(1) + ' MWh', 'left in the buses'],
       [needSites ? `${litN} of ${needSites}` : '—', 'sites without grid, powered'],
     ].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('');
     const counts = {};
-    for (let j = 0; j < nb; j++) { const s = f.buses[j * 5 + 2], l = f.buses[j * 5 + 3]; const k = s === ST.STRANDED ? 'x' : s === ST.POWER ? 'p' : (s === ST.CHARGE || s === ST.HUB) ? 'c' : s === ST.PARK ? 'k' : (l > 0 || s === ST.BOARD || s === ST.UNLOAD) ? 'l' : 'e'; counts[k] = (counts[k] || 0) + 1; }
-    const rows = [['e', '#9fd0ff', 'Empty, heading to a stop'], ['l', '#ffffff', 'Carrying evacuees'], ['p', '#ffe14d', 'Powering a site'], ['c', '#7fd3ff', 'Charging (grid or solar)'], ['k', '#6f8f8c', 'Parked at a depot'], ['x', '#ff6a55', 'Trapped by water or flat']];
-    $('#fleet').innerHTML = rows.map(([k, c, l]) => `<div><i style="background:${c}"></i>${l}<em>${counts[k] || 0}</em></div>`).join('');
+    for (let j = 0; j < nb; j++) { const k = cat(f.buses[j * 5 + 2], f.buses[j * 5 + 3]); counts[k] = (counts[k] || 0) + 1; }
+    $('#fleet').innerHTML = CATS.map(([k, c, l]) => `<div><i style="background:${c}"></i>${l}<em>${counts[k] || 0}</em></div>`).join('');
     $('#scrub').value = t;
+    if (Math.floor(t) !== srHour) { srHour = Math.floor(t); $('#srsum').textContent = `Day ${day}, ${String(hh).padStart(2, '0')}:00. ${fmt(ser.evacuated)} people in shelters, ${fmt(waiting)} waiting, ${needSites ? litN + ' of ' + needSites + ' sites powered' : 'grid on'}.`; }
   }
-  const dur = (h) => { const m = Math.round(h * 60), H = Math.floor(m / 60), M = m % 60; return H ? `${H} h ${String(M).padStart(2, '0')} min` : `${M} min`; };
+  function renderMarks() {
+    const p = runs.voltark.P, h = H();
+    const m = [['Order', 0], ['Grid off', p.gridFail], ['Landfall', p.landfall], ['Grid back', Math.min(h, p.gridFail + p.outageHours)]];
+    $('#marks').innerHTML = m.map(([l, x]) => `<span style="left:${(100 * x / h).toFixed(2)}%">${l}</span>`).join('');
+  }
 
   // tooltip
+  const clockStr = (tt) => { const { day, hour } = V.clockOf(run().P, tt); const hh = Math.floor(hour); return `day ${day}, ${String(hh).padStart(2, '0')}:${String(Math.floor((hour - hh) * 60)).padStart(2, '0')}`; };
+  const hm = (tt) => { const { day, hour } = V.clockOf(run().P, tt); const hh = Math.floor(hour); return `D${day} ${String(hh).padStart(2, '0')}:${String(Math.floor((hour - hh) * 60)).padStart(2, '0')}`; };
   $('#map').addEventListener('mousemove', (e) => {
     if (!runs || !view) return;
     const rc = e.currentTarget.getBoundingClientRect(); const mx = e.clientX - rc.left, my = e.clientY - rc.top;
-    const w = W(), c = w.city, r = run(), f = frameAt(r, t);
+    const r = run(), w = r.W, c = w.city, f = M.frameAt(r, t);
     let best = null, bd = 16;
-    r.sites.forEach((s, j) => { const n = c.nodes[s.node]; const d = Math.hypot(X(n.x) - mx, Y(n.y) - my); if (d < bd) { bd = d; best = { kind: 'site', s, j }; } });
-    r.stops.forEach((s, j) => { const n = c.nodes[s.node]; const d = Math.hypot(X(n.x) - mx, Y(n.y) - my); if (d < bd) { bd = d; best = { kind: 'stop', s, j }; } });
-    w.depots.forEach((d0) => { const n = c.nodes[d0.node]; const d = Math.hypot(X(n.x) - mx, Y(n.y) - my); if (d < bd) { bd = d; best = { kind: 'depot', s: d0 }; } });
+    const near = (node) => Math.hypot(M.X(view, c.nodes[node].x) - mx, M.Y(view, c.nodes[node].y) - my);
+    r.sites.forEach((s, j) => { const d = near(s.node); if (d < bd) { bd = d; best = { kind: 'site', s, j }; } });
+    r.stops.forEach((s, j) => { const d = near(s.node); if (d < bd) { bd = d; best = { kind: 'stop', s, j }; } });
+    w.depots.forEach((d0) => { const d = near(d0.node); if (d < bd) { bd = d; best = { kind: 'depot', s: d0 }; } });
     const tip = $('#tip');
     if (!best) { tip.hidden = true; return; }
     let html = '';
@@ -292,23 +208,23 @@
       if (s.type === 'shelter') html += `<br>${fmt(f.occ[best.j])} of ${fmt(s.cap)} places taken`;
       if (s.essDem > 0) html += `<br>Essential energy supplied over the outage: ${pct(s.essSrv / s.essDem)}`;
       if (s.backupH) html += `<br>Own backup: ${s.backupH} h`;
+      if (s.type === 'shelter' && r.P.shelterPackKWh > 0 && strat === 'voltark') html += `<br>Own second-life pack: ${fmt(r.P.shelterPackKWh)} kWh`;
     } else if (best.kind === 'stop') {
-      const s = best.s; const cut = w.cutF[s.node];
-      html = `<b>Evacuation stop</b><br>${fmt(f.waiting[best.j])} of ${fmt(s.need)} people still to collect<br>${fmt(s.needV)} need help boarding`;
-      html += `<br>Flood clock: ${isFinite(cut) ? 'street floods at ' + clockStr(cut) : 'stays passable'}`;
-    } else html = `<b>${esc(best.s.name)}</b><br>Grid chargers until the shutdown, then solar charging in daylight`;
+      const s = best.s; const cut = w.cutA[s.node];
+      html = `<b>Stop ${s.id + 1}</b> · ${esc(AREA[s.area])}<br>${fmt(f.waiting[best.j])} of ${fmt(s.need)} people still to collect<br>${fmt(s.needV)} need help boarding`;
+      html += `<br>Street floods: ${isFinite(cut) ? clockStr(cut) : 'stays passable'}`;
+    } else html = `<b>${esc(best.s.name)}</b><br>Grid chargers until the shutdown, then rooftop solar and a second-life battery bank`;
     tip.innerHTML = html; tip.hidden = false;
     tip.style.left = Math.min(mx + 14, rc.width - 250) + 'px'; tip.style.top = Math.min(my + 14, rc.height - 110) + 'px';
   });
   $('#map').addEventListener('mouseleave', () => { $('#tip').hidden = true; });
-  const spoken = (tt) => { const { hour } = V.clockOf(run().P, tt); const h = Math.round(hour) % 24; return h === 0 ? 'midnight' : h === 12 ? 'noon' : h < 12 ? `${h} in the morning` : h < 18 ? `${h - 12} in the afternoon` : `${h - 12} at night`; };
-  const clockStr = (tt) => { const { day, hour } = V.clockOf(run().P, tt); const hh = Math.floor(hour); return `day ${day}, ${String(hh).padStart(2, '0')}:${String(Math.floor((hour - hh) * 60)).padStart(2, '0')}`; };
-  const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
   // ---------- comparison ----------
+  function bars(rows, max) {
+    return rows.map(([label, v, s, c]) => `<div class="row"><span>${label}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, 100 * v / (max || 1e-9))).toFixed(1)}%;background:${c}"></i></span><b>${s}</b></div>`).join('');
+  }
   function renderCompare() {
-    const ks = Object.keys(V.STRATEGIES);
-    const M = [
+    const M6 = [
       { h: 'Evacuated', f: (k) => k.evacuated / k.needTotal, s: (v) => pct(v, 1), max: 1 },
       { h: 'Older and disabled residents evacuated', f: (k) => k.evacuatedV / k.needV, s: (v) => pct(v, 1), max: 1 },
       { h: 'People left behind', f: (k) => k.leftBehind, s: fmt },
@@ -316,11 +232,144 @@
       { h: 'Bus-hours driven in gale-force wind', f: (k) => k.stormBusH, s: (v) => v.toFixed(1) },
       { h: 'Essential load powered in the blackout', f: (k) => k.essCoverage, s: (v) => pct(v), max: 1 },
     ];
-    $('#cmp').innerHTML = M.map((m) => {
-      const vals = ks.map((k) => m.f(runs[k].kpi));
+    $('#cmp').innerHTML = M6.map((m) => {
+      const vals = KS.map((k) => m.f(runs[k].kpi));
       const max = m.max || Math.max(1e-9, ...vals);
-      return `<div class="metric"><h3>${m.h}</h3>${ks.map((k, i) => `<div class="row"><span>${V.STRATEGIES[k].label}</span><span class="bar"><i style="width:${(100 * vals[i] / max).toFixed(1)}%;background:${COL[k]}"></i></span><b>${m.s(vals[i])}</b></div>`).join('')}</div>`;
+      return `<div class="metric"><h3>${m.h}</h3>${bars(KS.map((k, i) => [LABEL[k], vals[i], m.s(vals[i]), COL[k]]), max)}</div>`;
     }).join('');
+    const v = runs.voltark.kpi;
+    $('#limitnote').textContent = `Physical limit: ${fmt(v.limit)} people only became ready to leave after their street had flooded, or too late to reach a shelter before the gale, so no plan that keeps buses out of water and wind could have saved them. VoltArk leaves ${fmt(v.leftBehind)} behind, within ${fmt(v.leftBehind - v.limit)} of that limit.`;
+  }
+
+  // ---------- 60 storms ----------
+  function renderRobust() {
+    if (!A) { $('#robust').hidden = true; return; }
+    const S = A.summary;
+    $('#robustnote').textContent = `60 storms sampled by Latin hypercube around the case study: landfall 16–28 h after the order, surge 2.5–5.2 m, river rise 1.5–3.5 m, rain ponding 0.4–1.0 m, flood 10% better to 35% worse than forecast, half of people ready after 4–8 h, blackout 48–120 h, 8–12% of residents needing a bus. Same city, same 24 buses, default settings. (This panel does not change with "Your city".)`;
+    const items = [
+      ['0', 'storms in which a VoltArk bus is trapped by water', `Business as usual: ${S.usual.stormsWithTrapped} storms, ${fmt(S.usual.busesTrapped)} buses, ${fmt(S.usual.peopleTrapped)} people aboard`],
+      [String(S.voltark.stormsWithGaleDriving), 'storms with VoltArk buses driving in gale-force wind', `Business as usual: ${S.usual.stormsWithGaleDriving}; flood clock only: ${S.clock.stormsWithGaleDriving}, as its buses head back to depots`],
+      [`+${fmt(S.voltarkVsUsual.morePeopleMedian)}`, 'more people evacuated than business as usual in the median storm', `More in ${S.voltarkVsUsual.stormsBetter} of 60 storms; within ${Math.max(1, Math.abs(S.voltarkVsUsual.morePeopleMin))} person in the rest`],
+      [pct(S.voltark.covMedian), 'median share of essential load powered', `9 storms in 10 above ${pct(S.voltark.covP10)}; gale night ${pct(S.voltark.galeMedian)}`],
+    ];
+    $('#robustfigs').innerHTML = items.map(([b, s, m]) => `<div class="fig"><b>${b}</b><span>${s}</span><small>${m}</small></div>`).join('');
+    strip($('#ens1'), A.ensemble.map((e) => KS.map((k) => e[k].evac)), [0.5, 1], [0.5, 0.6, 0.7, 0.8, 0.9, 1], (v) => pct(v));
+    strip($('#ens2'), A.ensemble.map((e) => KS.map((k) => e[k].cov)), [0, 1], [0, 0.25, 0.5, 0.75, 1], (v) => pct(v));
+  }
+  function strip(svg, rows, yr, yt, yf) {
+    const w = svg.clientWidth || 600, h = svg.clientHeight || 240, L = 52, R = 10, T = 10, B = 28;
+    const sy = (y) => h - B - (Math.max(yr[0], y) - yr[0]) / (yr[1] - yr[0]) * (h - T - B);
+    const cw = (w - L - R) / KS.length;
+    let o = '';
+    for (const y of yt) { o += `<line x1="${L}" x2="${w - R}" y1="${sy(y)}" y2="${sy(y)}" stroke="#24494e"/><text x="${L - 6}" y="${sy(y) + 4}" text-anchor="end">${yf(y)}</text>`; }
+    KS.forEach((k, j) => {
+      const cx = L + cw * (j + 0.5);
+      const vals = rows.map((r) => r[j]);
+      vals.forEach((v, i) => { const jit = ((i * 37) % 60 / 60 - 0.5) * cw * 0.55; o += `<circle cx="${(cx + jit).toFixed(1)}" cy="${sy(v).toFixed(1)}" r="3.2" fill="${COL[k]}" fill-opacity=".75"/>`; });
+      const med = [...vals].sort((a, b) => a - b)[Math.floor(vals.length / 2)];
+      o += `<line x1="${cx - cw * 0.36}" x2="${cx + cw * 0.36}" y1="${sy(med)}" y2="${sy(med)}" stroke="#eaf3f1" stroke-width="2.5"/>`;
+      o += `<text x="${cx}" y="${h - 9}" text-anchor="middle" class="lab">${LABEL[k]}</text>`;
+    });
+    svg.innerHTML = o;
+  }
+
+  // ---------- equity ----------
+  function renderEquity() {
+    const areas = Object.keys(AREA).filter((a) => runs.voltark.kpi.areas[a] && runs.voltark.kpi.areas[a].need > 0);
+    $('#eq1').innerHTML = areas.map((a) => {
+      const need = runs.voltark.kpi.areas[a].need;
+      const vals = KS.map((k) => runs[k].kpi.areas[a].left / runs[k].kpi.areas[a].need);
+      return `<div class="eqgroup"><b>${AREA[a]} <small>(${fmt(need)} people need a bus)</small></b>${bars(KS.map((k, i) => [LABEL[k], vals[i], `${pct(vals[i], 1)} · ${fmt(runs[k].kpi.areas[a].left)}`, COL[k]]), Math.max(0.05, ...vals))}</div>`;
+    }).join('');
+    const vals = KS.map((k) => runs[k].kpi.leftV / runs[k].kpi.needV);
+    $('#eq2').innerHTML = `<div class="eqgroup"><b>Need help boarding <small>(${fmt(runs.voltark.kpi.needV)} people)</small></b>${bars(KS.map((k, i) => [LABEL[k], vals[i], `${pct(vals[i], 1)} · ${fmt(runs[k].kpi.leftV)}`, COL[k]]), Math.max(0.05, ...vals))}</div>
+      <p class="note">VoltArk boards people who need help first and empties the stops that flood first. Low-floor buses with ramps make that possible without a separate fleet.</p>`;
+  }
+
+  // ---------- fleet schedule ----------
+  function renderGantt() {
+    const svg = $('#gantt'); const r = run(); const p = r.P; const h = H();
+    const nb = r.buses.length, rowH = 15, L = 62, R = 10, T = 22;
+    const w = svg.clientWidth || 900, ht = T + nb * rowH + 26;
+    svg.setAttribute('height', ht); svg.style.height = ht + 'px';
+    const sx = (x) => L + x / h * (w - L - R);
+    const col = Object.fromEntries(CATS.map(([k, c]) => [k, c]));
+    let o = `<rect x="${sx(p.windStop)}" y="${T - 4}" width="${sx(p.windResume) - sx(p.windStop)}" height="${nb * rowH + 6}" fill="rgba(255,106,85,.16)"/><text x="${sx(p.windStop) + 3}" y="${T - 8}">Gale</text>`;
+    o += `<rect x="${sx(p.gridFail)}" y="${T + nb * rowH + 4}" width="${sx(Math.min(h, p.gridFail + p.outageHours)) - sx(p.gridFail)}" height="5" fill="#ff6a55"/>`;
+    for (let x = 12; x <= h; x += 12) o += `<text x="${sx(x)}" y="${ht - 4}" text-anchor="middle">${x} h</text>`;
+    const fr = r.frames;
+    for (let j = 0; j < nb; j++) {
+      const y = T + j * rowH;
+      let start = 0, cur = null;
+      for (let i = 0; i <= fr.length; i++) {
+        const c = i < fr.length ? cat(fr[i].buses[j * 5 + 2], fr[i].buses[j * 5 + 3]) : null;
+        if (c !== cur) {
+          if (cur !== null) o += `<rect x="${sx(fr[start].t).toFixed(1)}" y="${y + 2}" width="${Math.max(0.8, sx(fr[i - 1].t + 1 / 12) - sx(fr[start].t)).toFixed(1)}" height="${rowH - 4}" fill="${col[cur]}"/>`;
+          cur = c; start = i;
+        }
+      }
+      o += `<rect class="hit" data-b="${j}" x="0" y="${y}" width="${w}" height="${rowH}" fill="${j === selBus ? 'rgba(255,45,122,.22)' : 'transparent'}"/>`;
+      o += `<text x="${L - 6}" y="${y + rowH - 4}" text-anchor="end" class="${j === selBus ? 'lab' : ''}">Bus ${j + 1}</text>`;
+    }
+    o += `<line id="gcur" x1="${sx(t)}" x2="${sx(t)}" y1="${T - 4}" y2="${T + nb * rowH + 2}" stroke="#eaf3f1" stroke-dasharray="3 3"/>`;
+    svg.innerHTML = o;
+    $('#ganttkey').innerHTML = CATS.map(([, c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('') + '<span><i style="background:#ff6a55;height:4px"></i>Grid off (bottom line)</span><span><i style="background:rgba(255,106,85,.35)"></i>Gale: no driving</span>';
+  }
+  $('#gantt').addEventListener('click', (e) => { const r = e.target.closest('[data-b]'); if (r) { selBus = Number(r.dataset.b); renderGantt(); renderTrip(); dirty = true; } });
+  function tripEvents(r, b) {
+    const W = r.W; const ev = [];
+    for (const tr of b.trips) {
+      ev.push([tr.tPick, `Collect at Stop ${tr.stop + 1} (${AREA[r.stops[tr.stop].area].toLowerCase()})`, `${tr.n} aboard, ${tr.nv} need help`]);
+      if (tr.trapped) ev.push([tr.tLeave || tr.tPick + 0.01, 'Cut off by water: no route to any shelter', `${tr.n} trapped`]);
+      else if (tr.tDrop != null && tr.shelter >= 0) ev.push([tr.tDrop, `Drop at ${r.sites[tr.shelter].name}`, `${tr.n} sheltered`]);
+    }
+    for (const l of b.log) {
+      if (l.kind === 'power') ev.push([l.t, `Park and power ${r.sites[l.site].name}`, '']);
+      else if (l.kind === 'hub') ev.push([l.t, `Recharge at ${W.depots[l.depot].name} (solar and bank)`, '']);
+      else if (l.kind === 'charge') ev.push([l.t, `Top up at ${W.depots[l.depot].name}`, '']);
+      else if (l.kind === 'depot') ev.push([l.t, `Return to ${W.depots[l.depot].name}`, '']);
+    }
+    return ev.sort((x, y) => x[0] - y[0]);
+  }
+  function renderTrip() {
+    const r = run(); const b = r.buses[selBus]; if (!b) return;
+    const ev = tripEvents(r, b);
+    const first = b.trips[0];
+    const sms = first ? `VoltArk alert for Stop ${first.stop + 1}: an evacuation bus reaches you at about ${hm(first.tPick).slice(3)} on day ${V.clockOf(r.P, first.tPick).day}. Bring medicines, ID, water and phone charger. Wheelchair users and older people board first. Destination: ${first.shelter >= 0 ? r.sites[first.shelter].name : 'the nearest open shelter'}.` : '';
+    $('#trip').innerHTML = `<div class="tripside"><label for="busSel">Trip sheet for</label>
+      <select id="busSel">${r.buses.map((x, i) => `<option value="${i}" ${i === selBus ? 'selected' : ''}>Bus ${i + 1}</option>`).join('')}</select>
+      <p class="note">${LABEL[strat]} · ${b.trips.length} evacuation trips · ${fmt(b.km)} km driven</p>
+      ${sms ? `<div class="sms"><b>Text message to the first stop</b><p id="smsText">${esc(sms)}</p><button type="button" id="copySms">Copy</button></div>` : ''}</div>
+      <div class="scroll tripscroll"><table class="cost"><thead><tr><th>Time</th><th>Action</th><th>People</th></tr></thead><tbody>${ev.map(([tt, a, n]) => `<tr><td>${hm(tt)}</td><td>${esc(a)}</td><td>${esc(n)}</td></tr>`).join('') || '<tr><td colspan="3">No trips in this run.</td></tr>'}</tbody></table></div>`;
+    $('#busSel').addEventListener('change', (e) => { selBus = Number(e.target.value); renderGantt(); renderTrip(); dirty = true; });
+    const cp = $('#copySms');
+    if (cp) cp.addEventListener('click', () => {
+      const ok = () => { cp.textContent = 'Copied'; }, bad = () => { cp.textContent = 'Select the text to copy'; };
+      try { navigator.clipboard.writeText(sms).then(ok, bad); } catch (e) { bad(); }
+    });
+  }
+
+  // ---------- energy ----------
+  function renderSankey() {
+    const svg = $('#sankey'); const k = run().kpi; const L = k.ledger;
+    const src = [['Charged before the order', L.start, '#9aa9a7'], ['Grid top-ups before shutdown', L.grid, '#7fb3ff'], ['Depot solar', L.solar, '#ffe14d'], ['Second-life banks', L.bank, '#ff9f43']].filter((x) => x[1] > 1);
+    const use = [['Evacuation driving', L.driveEvac, '#eaf3f1'], ['Relay driving', L.driveRelay, '#a7c0bd'], ['Essential loads', L.busEss, '#ffe14d'], ['Fans (surplus only)', Math.max(0, L.delivered - L.busEss - L.toPacks), '#ffd0a0'], ['Into shelter packs', L.toPacks, '#e0b84a'], ['Inverter losses', L.losses, '#ff6a55'], ['Left in batteries', L.end, '#4c6b6d']].filter((x) => x[1] > 1);
+    const w = svg.clientWidth || 600, h = svg.clientHeight || 320;
+    const narrow = w < 560;
+    const LW = narrow ? 96 : 168, RW = narrow ? 96 : 150, bw = 12, gap = 9, T = 8;
+    const tot = src.reduce((a, x) => a + x[1], 0);
+    const scale = (h - T * 2 - gap * (Math.max(src.length, use.length) - 1)) / tot;
+    const xl = LW, xr = w - RW - bw, xm = (xl + xr) / 2 - bw / 2;
+    const mh = tot * scale, my = (h - mh) / 2;
+    const band = (x0, y0, x1, y1, f, c) => { const mx = (x0 + x1) / 2; return `<path d="M${x0},${(y0 + f / 2).toFixed(1)} C${mx},${(y0 + f / 2).toFixed(1)} ${mx},${(y1 + f / 2).toFixed(1)} ${x1},${(y1 + f / 2).toFixed(1)}" stroke="${c}" stroke-opacity=".4" stroke-width="${f.toFixed(1)}" fill="none"/>`; };
+    let o = `<rect x="${xm}" y="${my}" width="${bw}" height="${mh}" fill="#eaf3f1"/><text x="${xm + bw / 2}" y="${my - 4 < 12 ? my + mh + 14 : my - 4}" text-anchor="middle" class="lab">Bus batteries</text>`;
+    let y = T, off = 0;
+    for (const s of src) { const hh = s[1] * scale; o += band(xl + bw, y, xm, my + off, hh, s[2]); o += `<rect x="${xl}" y="${y}" width="${bw}" height="${hh}" fill="${s[2]}"/><text x="${xl - 6}" y="${y + hh / 2 + 4}" text-anchor="end">${s[0]}</text><text x="${xl - 6}" y="${y + hh / 2 + 18}" text-anchor="end" class="lab">${fmt(s[1])}</text>`; y += hh + gap; off += hh; }
+    y = T; off = 0;
+    for (const u of use) { const hh = u[1] * scale; o += band(xm + bw, my + off, xr, y, hh, u[2]); o += `<rect x="${xr}" y="${y}" width="${bw}" height="${hh}" fill="${u[2]}"/><text x="${xr + bw + 6}" y="${y + hh / 2 + 4}">${u[0]} <tspan class="lab">${fmt(u[1])}</tspan></text>`; y += hh + gap; off += hh; }
+    svg.innerHTML = o;
+    const bal = Math.abs(L.start + L.grid + L.solar + L.bank - (L.driveEvac + L.driveRelay + L.delivered + L.losses + L.end));
+    $('#ledgernote').textContent = `${LABEL[strat]}. In: ${fmt(tot)} kWh. Out: ${fmt(L.driveEvac + L.driveRelay + L.delivered + L.losses + L.end)} kWh. Imbalance: ${bal < 0.5 ? 'none' : fmt(bal) + ' kWh'}.${L.bankIn > 1 ? ` Spare solar also put ${fmt(L.bankIn)} kWh back into the depot banks.` : ''}${L.packs.served > 1 ? ` The shelter packs, charged from the grid before the storm, supplied another ${fmt(L.packs.served)} kWh directly.` : ''}`;
   }
 
   // ---------- charts ----------
@@ -338,95 +387,127 @@
       if (s.fill) out += `<path d="${d}L${sx(s.pts[s.pts.length - 1][0])},${sy(o.y[0])}L${sx(s.pts[0][0])},${sy(o.y[0])}Z" fill="${s.fill}"/>`;
       out += `<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.w || 2.5}" stroke-linejoin="round"/>`;
       if (s.dots) for (const p of s.pts) out += `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="4" fill="${s.c}"/>`;
-      if (s.label) { const p = s.pts[s.labelAt != null ? s.labelAt : s.pts.length - 1]; out += `<text class="lab" x="${sx(p[0]) + (s.dx || -6)}" y="${sy(p[1]) + (s.dy || -8)}" text-anchor="end" fill="${s.c}" style="fill:${s.c}">${s.label}</text>`; }
+      if (s.label) { const p = s.pts[s.labelAt != null ? Math.min(s.labelAt, s.pts.length - 1) : s.pts.length - 1]; out += `<text class="lab" x="${sx(p[0]) + (s.dx || -6)}" y="${sy(p[1]) + (s.dy || -8)}" text-anchor="${s.anchor || 'end'}" style="fill:${s.c}">${s.label}</text>`; }
     }
     for (const m of o.rings || []) out += `<circle cx="${sx(m[0])}" cy="${sy(m[1])}" r="8" fill="none" stroke="#eaf3f1" stroke-width="2"/>`;
     if (o.cursor != null) out += `<line x1="${sx(o.cursor)}" x2="${sx(o.cursor)}" y1="${T}" y2="${h - B}" stroke="#eaf3f1" stroke-dasharray="3 3"/>`;
     svg.innerHTML = out;
   }
+  function ticks(lo, hi, n) { const step = niceStep((hi - lo) / n); const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(v); return out; }
+  function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); const m = x / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; }
 
   function renderFrontier() {
-    const xs = front.map((f) => f.reserve);
     const ev = front.map((f) => f.evacuated);
     const lo = Math.floor(Math.min(...ev) / 500) * 500, hi = Math.ceil(front[0].needTotal / 500) * 500;
     const near = front.reduce((a, f) => (Math.abs(f.reserve - P.reserve) < Math.abs(a.reserve - P.reserve) ? f : a), front[0]);
-    const xt = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].filter((x) => x <= xs[xs.length - 1] + 1e-9);
+    const xt = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7];
     chart($('#fr1'), {
-      x: [0, xs[xs.length - 1]], y: [lo, hi], xt, xf: (x) => pct(x), yt: ticks(lo, hi, 4), yf: fmt,
+      x: [0, 0.7], y: [lo, hi], xt, xf: (x) => pct(x), yt: ticks(lo, hi, 4), yf: fmt,
       series: [{ pts: front.map((f) => [f.reserve, f.evacuated]), c: COL.voltark, dots: true },
-        { pts: [[0, front[0].needTotal], [xs[xs.length - 1], front[0].needTotal]], c: '#a7c0bd', w: 1, label: 'Everyone who needs a bus', dy: 16 }],
+        { pts: [[0, front[0].needTotal], [0.7, front[0].needTotal]], c: '#a7c0bd', w: 1, label: 'Everyone who needs a bus', dy: 16 }],
       rings: [[near.reserve, near.evacuated]],
     });
     chart($('#fr2'), {
-      x: [0, xs[xs.length - 1]], y: [0, 1], xt, xf: (x) => pct(x), yt: [0, 0.25, 0.5, 0.75, 1], yf: (v) => pct(v),
+      x: [0, 0.7], y: [0, 1], xt, xf: (x) => pct(x), yt: [0, 0.25, 0.5, 0.75, 1], yf: (v) => pct(v),
       series: [{ pts: front.map((f) => [f.reserve, f.essCoverage]), c: COL.voltark, dots: true }],
       rings: [[near.reserve, near.essCoverage]],
     });
   }
-  function ticks(lo, hi, n) { const step = niceStep((hi - lo) / n); const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(v); return out; }
-  function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); const m = x / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; }
 
   function renderTimeline() {
     const p = runs.voltark.P;
     const need = runs.voltark.kpi.needTotal;
-    const ks = Object.keys(V.STRATEGIES);
+    const top = Math.ceil(need / 5000) * 5000;
+    const xEnd = Math.ceil((p.windStop + 2) / 6) * 6;
     chart($('#tl1'), {
-      x: [0, 24], y: [0, Math.ceil(need / 5000) * 5000], xt: [0, 6, 12, 18, 24], xf: (x) => `${x} h`, yt: ticks(0, Math.ceil(need / 5000) * 5000, 4), yf: fmt,
-      bands: [{ x0: p.windStop, x1: 24, c: 'rgba(255,106,85,.12)', l: 'Gale' }],
-      series: ks.map((k) => ({ pts: runs[k].series.filter((s) => s.t <= 24).map((s) => [s.t, s.evacuated]), c: COL[k], label: k === 'usual' ? 'Business as usual' : k === 'clock' ? '' : 'VoltArk', labelAt: k === 'usual' ? 64 : 52, dy: k === 'usual' ? 26 : -12 })),
-      cursor: t <= 24 ? t : null,
+      x: [0, xEnd], y: [0, top], xt: ticks(0, xEnd, 4), xf: (x) => `${x} h`, yt: ticks(0, top, 4), yf: fmt,
+      bands: [{ x0: p.windStop, x1: xEnd, c: 'rgba(255,106,85,.12)', l: 'Gale' }],
+      series: KS.map((k) => ({ pts: runs[k].series.filter((s) => s.t <= xEnd).map((s) => [s.t, s.evacuated]), c: COL[k], label: k === 'usual' ? 'Business as usual' : k === 'voltark' ? 'VoltArk (and flood clock only)' : '', labelAt: k === 'usual' ? Math.round(xEnd * 2.6) : Math.round(xEnd * 1.9), dy: k === 'usual' ? 26 : -12 })),
+      cursor: t <= xEnd ? t : null,
     });
     const ser = runs.voltark.series;
-    const ymax = Math.ceil(Math.max(...ser.map((s) => s.essDemKW)) / 50) * 50 || 50;
+    const ymax = Math.ceil(Math.max(...ser.map((s) => Math.max(s.essDemKW, s.essSrvKW || 0))) / 50) * 50 || 50;
     chart($('#tl2'), {
-      x: [0, p.horizon], y: [0, ymax], xt: [0, 24, 48, 72, 96], xf: (x) => `${x} h`, yt: ticks(0, ymax, 4), yf: (v) => fmt(v),
+      x: [0, H()], y: [0, ymax], xt: ticks(0, H(), 4), xf: (x) => `${x} h`, yt: ticks(0, ymax, 4), yf: (v) => fmt(v),
       bands: [{ x0: p.windStop, x1: p.windResume, c: 'rgba(255,106,85,.14)', l: 'Gale' }],
       series: [
         { pts: ser.map((s) => [s.t, s.essSrvKW || 0]), c: COL.voltark, fill: 'rgba(255,225,77,.28)', w: 1.5 },
-        { pts: ser.map((s) => [s.t, s.essDemKW]), c: '#eaf3f1', w: 1.5, label: 'Needed', labelAt: 160, dy: -8 },
+        { pts: ser.map((s) => [s.t, s.essDemKW]), c: '#eaf3f1', w: 1.5, label: 'Needed', labelAt: Math.round((p.gridFail + 6) * 4), dy: -8, dx: 4, anchor: 'start' },
       ],
       cursor: t,
     });
   }
 
+  // ---------- design levers ----------
+  function renderLevers() {
+    if (!A) { $('#levers').hidden = true; return; }
+    chart($('#fleetcurve'), {
+      x: [8, 40], y: [0.4, 1], xt: [8, 16, 24, 32, 40], xf: (x) => `${x} buses`, yt: [0.4, 0.6, 0.8, 1], yf: (v) => pct(v),
+      series: [
+        { pts: A.fleet.map((f) => [f.buses, f.usual.evac]), c: COL.usual, dots: true, label: 'Business as usual', labelAt: 3, dy: 22, dx: 6, anchor: 'start' },
+        { pts: A.fleet.map((f) => [f.buses, f.voltark.evac]), c: COL.voltark, dots: true, label: 'VoltArk', labelAt: 2, dy: -10, dx: -8 },
+      ],
+      rings: [[24, A.fleet.find((f) => f.buses === 24).voltark.evac]],
+    });
+    $('#leverbars').innerHTML = bars(A.levers.map((l) => [l.label, l.cov, `${pct(l.cov)} · ${pct(l.gale)}`, l.label === 'Case study' ? COL.voltark : '#c9b54a']), 1)
+      + `<p class="note">Essential load powered over the whole blackout · on the gale night, case-study storm. Every option evacuates ${pct(Math.min(...A.levers.map((l) => l.evac)), 1)} or more.</p>`;
+    const rows = [...A.sens].sort((a, b) => (Math.abs(b.covHi - b.covLo) + 3 * Math.abs(b.evacHi - b.evacLo)) - (Math.abs(a.covHi - a.covLo) + 3 * Math.abs(a.evacHi - a.evacLo)));
+    const rng = (lo, hi, base, a, b, f) => {
+      const p = (v) => Math.max(0, Math.min(100, 100 * (v - a) / (b - a)));
+      const l = Math.min(lo, hi), r = Math.max(lo, hi);
+      return `<span class="trk"><i style="left:${p(l).toFixed(1)}%;width:${Math.max(0.8, p(r) - p(l)).toFixed(1)}%"></i><em style="left:${p(base).toFixed(1)}%"></em></span><small>${f(lo)} → ${f(hi)}</small>`;
+    };
+    $('#tornado').innerHTML = `<div class="trow thead"><span>Input (low → high)</span><span>Evacuated (scale 80–100%)</span><span>Essential load powered (0–100%)</span></div>`
+      + rows.map((s) => `<div class="trow"><span>${esc(s.label)}<small>${esc(s.lo)} → ${esc(s.hi)}</small></span><span>${rng(s.evacLo, s.evacHi, A.base.evac, 0.8, 1, (v) => pct(v, 1))}</span><span>${rng(s.covLo, s.covHi, A.base.cov, 0, 1, (v) => pct(v))}</span></div>`).join('');
+  }
+
+  // ---------- electrical ----------
+  function renderLoads() {
+    const rows = [
+      ['LED lighting: 2.5 W per person at night, 0.6 W by day', '7.5', '1.8', '3 × 10 A'],
+      ['Phone charging: 1.5 W per person', '4.5', '4.5', '2 × 16 A'],
+      ['Medical: vaccine fridge and 2 oxygen concentrators', '1.0', '1.0', '1 × 16 A'],
+      ['<b>Essential load</b>', '<b>13.0</b>', '<b>7.3</b>', ''],
+      ['Fans: 6 W per person (shed first)', '18.0', '18.0', 'contactor, 3 × 20 A'],
+      ['<b>With fans</b>', '<b>31.0</b>', '<b>25.3</b>', ''],
+    ];
+    $('#loadtab').innerHTML = `<thead><tr><th>Shelter of 3,000 people</th><th class="n">Night kW</th><th class="n">Day kW</th><th>Circuit</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="4">One 40 kW unit carries the whole night load with fans. At 40 kW, 415 V and power factor 0.95 the current is 58.6 A, so 63 A devices. A 25 m run of 16 mm² copper drops 0.9% (limit 3%). A 250 kWh bus with a 10% floor holds about 225 kWh: about 17 hours of a full shelter's essential load at night, 31 hours by day.</td></tr></tfoot>`;
+  }
+
   // ---------- cost ----------
   function renderCost() {
-    const p = Object.assign({}, V.DEFAULTS, P);
-    const nSites = W().sites.length;
-    const rows = [
-      ['Export capability per bus: bidirectional DC unit or on-board inverter, cable set, protection', p.buses, 'buses', 800000],
-      ['Weatherproof inlet, changeover switch and earthing at each shelter and critical site', nSites, 'sites', 150000],
-      ['Rooftop and car-park solar at the two depots', p.pvKWp, 'kWp', 40000],
-      ['Off-grid inverter and charge controls so depot chargers run on solar alone', 2, 'depots', 2500000],
-      ['Planning software set-up, driver training and two drills (first year)', 1, 'programme', 2000000],
-    ];
-    const total = rows.reduce((a, r) => a + r[1] * r[3], 0);
-    const solar = p.pvKWp * 40000 + 2 * 2500000;
-    const saving = p.pvKWp * 4.5 * 365 * 7;
-    const inr = (v) => (v >= 1e7 ? `₹${(v / 1e7).toFixed(2)} crore` : `₹${(v / 1e5).toFixed(1)} lakh`);
+    const c = V.costModel(fullParams(), runs.voltark.W.sites.length, runs.voltark.W.sites.filter((x) => x.type === 'shelter').length);
     $('#costtab').innerHTML = `<thead><tr><th>Item</th><th class="n">Quantity</th><th class="n">Unit cost</th><th class="n">Cost</th></tr></thead><tbody>`
-      + rows.map((r) => `<tr><td>${r[0]}</td><td class="n">${fmt(r[1])} ${r[2]}</td><td class="n">${inr(r[3])}</td><td class="n">${inr(r[1] * r[3])}</td></tr>`).join('')
-      + `<tr class="tot"><td>Total for this city</td><td></td><td></td><td class="n">${inr(total)}</td></tr></tbody>`;
+      + c.rows.map((r) => `<tr><td>${r.item}</td><td class="n">${fmt(r.qty)} ${r.unit}</td><td class="n">${inr(r.each)}</td><td class="n">${inr(r.qty * r.each)}</td></tr>`).join('')
+      + `<tr class="tot"><td>Total for this city</td><td></td><td></td><td class="n">${inr(c.total)}</td></tr></tbody>`;
     const v = runs.voltark.kpi;
+    const zonePop = runs.voltark.W.city.nodes.filter((n) => n.zone).reduce((a, n) => a + n.pop, 0);
     $('#costside').innerHTML = [
-      [inr(total - solar), 'for everything except the solar, the part that only exists for storms'],
-      [saving > 0 ? `${(solar / saving).toFixed(1)} years` : '—', 'for the depot solar to pay for itself by charging buses every day'],
-      [fmt(v.dieselL) + ' L', `of diesel replaced in this one storm (${fmt(v.essSrv)} kWh delivered)`],
+      [inr(c.stormOnly), `for everything storm-specific: about ₹${fmt(c.stormOnly / zonePop)} per resident of the evacuation zone, once`],
+      [c.payback ? `${c.payback.toFixed(1)} years` : '—', 'for the depot solar to pay for itself by charging buses every day'],
+      [fmt(v.dieselL) + ' L', `of diesel replaced in this storm (${fmt(v.essSrv)} kWh of essential load)`],
     ].map(([b, s]) => `<div><b>${b}</b>${s}</div>`).join('');
   }
 
   function renderAll() {
-    renderFigs(); renderCompare(); renderFrontier(); renderTimeline(); renderCost();
-    setStrat(strat);
+    renderMarks(); renderFigs(); renderCompare(); renderRobust(); renderEquity(); renderGantt(); renderTrip();
+    renderSankey(); renderFrontier(); renderTimeline(); renderLevers(); renderLoads(); renderCost();
+    $('#blurb').textContent = V.STRATEGIES[strat].blurb;
     drawMap();
   }
 
   // ---------- playback ----------
   $('#play').addEventListener('click', () => { if (tour) endTour(); setPlaying(!playing); });
-  $('#speed').addEventListener('change', () => { dirty = true; });
   $('#scrub').addEventListener('input', (e) => { if (tour) endTour(); t = Number(e.target.value); dirty = true; });
+  addEventListener('keydown', (e) => {
+    if (!runs || e.target.closest('input,select,textarea,button')) return;
+    if (e.key === ' ') { e.preventDefault(); setPlaying(!playing); }
+    if (e.key === 'ArrowRight') { t = Math.min(H(), t + 0.25); dirty = true; }
+    if (e.key === 'ArrowLeft') { t = Math.max(0, t - 0.25); dirty = true; }
+  });
   function setPlaying(on) {
-    playing = on; if (on && t >= 95.9) t = 0;
+    playing = on; if (on && runs && t >= H() - 0.1) t = 0;
     $('#play').textContent = on ? 'Pause' : 'Play';
     $('#play').setAttribute('aria-label', on ? 'Pause' : 'Play');
   }
@@ -435,26 +516,36 @@
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
     if (runs) {
       if (tour) tourTick(now);
-      else if (playing) { t = Math.min(96, t + dt * Number($('#speed').value)); dirty = true; if (t >= 96) setPlaying(false); }
-      if (dirty) { drawMap(); if (now - tlTick > 250) { renderTimeline(); tlTick = now; } dirty = false; }
+      else if (playing) { t = Math.min(H(), t + dt * Number($('#speed').value)); dirty = true; if (t >= H()) setPlaying(false); }
+      if (dirty) {
+        drawMap();
+        if (now - tlTick > 250) {
+          renderTimeline();
+          const g = document.getElementById('gcur');
+          if (g) { const w = $('#gantt').clientWidth || 900; const x = 62 + t / H() * (w - 72); g.setAttribute('x1', x); g.setAttribute('x2', x); }
+          tlTick = now;
+        }
+        dirty = false;
+      }
     }
     requestAnimationFrame(loop);
   }
 
-  // ---------- guided tour (for the video) ----------
+  // ---------- guided tour ----------
+  const zonePeople = () => runs.voltark.W.city.nodes.filter((n) => n.zone).reduce((a, n) => a + n.pop, 0);
   const TOUR = [
-    { sel: '#top', strat: 'voltark', t0: 0, t1: 0, x: () => `When a cyclone heads for a coastal city, two things go wrong at once. People without cars must be moved before the water rises. And after landfall the power goes out for days, at the very shelters where those people are waiting. This is VoltArk: one electric bus fleet, two jobs.` },
-    { sel: '#stage', strat: 'voltark', t0: 9, t1: 16.5, x: () => `This synthetic city has ${fmt(W().city.nodes.reduce((a, n) => a + n.pop, 0))} residents, a river and a low shoreline. ${fmt(runs.voltark.kpi.needTotal)} people in the evacuation zone need a bus. Watch the roads. Each one gets a flood clock: the time the forecast says the water will pass thirty centimetres, the deepest a bus can safely drive through. Orange roads close within two hours. Red roads are already under water.` },
-    { sel: '#stage', strat: 'usual', t0: 11, t1: 19, x: () => { const u = runs.usual.kpi; return `First, business as usual. Buses go to the nearest crowd, and drivers avoid only the water they can see. The coastal streets that flood first are reached too late. ${fmt(u.leftBehind)} people are left behind, ${u.busesStranded} ${u.busesStranded === 1 ? 'bus is' : 'buses are'} cut off by water with ${fmt(u.trapped)} passengers aboard, and some buses are still driving when gale-force winds arrive.`; } },
-    { sel: '#stage', strat: 'voltark', t0: 3, t1: 18, x: () => { const v = runs.voltark.kpi; return `Now VoltArk. The dispatcher sends buses first to the stops whose flood clock runs out soonest, checks every route against the forecast with a safety margin, and boards wheelchair users and older people first, using the ramps of low-floor electric buses. ${pct(v.evacuated / v.needTotal, 1)} of people get out, including ${pct(v.evacuatedV / v.needV, 1)} of the most vulnerable, and no bus is caught by water.`; } },
-    { sel: '#stage', strat: 'voltark', t0: 15.5, t1: 27, x: () => `At ${spoken(run().P.gridFail)}, six hours before landfall, the utility switches the grid off. VoltArk has held back ${pct(P.reserve)} of every battery. Before the winds arrive, buses park at cyclone shelters, health centres, water pumps and telecom towers: the places a city cannot afford to lose.` },
-    { sel: '#stage', strat: 'voltark', t0: 27, t1: 80, x: () => { const v = runs.voltark.kpi; return `After landfall, each bus powers its site through a bidirectional charger or an export inverter. Essential loads come first: medical fridges, lights at night, phone charging, and water pumping in supply hours. Fans run only on surplus. When a bus runs low and roads reopen, it recharges at a solar depot and returns. Over ${P.outageHours} hours the fleet keeps ${pct(v.essCoverage)} of essential load powered: ${(v.essSrv / 1000).toFixed(1)} megawatt-hours that would otherwise need ${fmt(v.dieselL)} litres of diesel trucked in over broken roads.`; } },
-    { sel: '#compare', strat: 'voltark', t0: 80, t1: 80, x: () => { const u = runs.usual.kpi, v = runs.voltark.kpi; return `Side by side: VoltArk evacuates ${fmt(v.evacuated - u.evacuated)} more people than business as usual, traps no buses, and turns a parked fleet into the city's backup grid.`; } },
-    { sel: '#frontier', strat: 'voltark', t0: 80, t1: 80, x: () => { const f0 = front[0], fr = front.reduce((a, f) => (Math.abs(f.reserve - P.reserve) < Math.abs(a.reserve - P.reserve) ? f : a), front[0]); return `Every kilowatt-hour spent driving is one that cannot light a shelter, and VoltArk makes that trade visible. Holding back ${pct(fr.reserve)} of each battery costs ${fmt(Math.max(0, f0.evacuated - fr.evacuated))} evacuees, ${pct(Math.max(0, f0.evacuated - fr.evacuated) / f0.needTotal, 1)} of the total, and lifts essential power from ${pct(f0.essCoverage)} to ${pct(fr.essCoverage)}. The planner chooses; the model shows the price.`; } },
-    { sel: '#cost', strat: 'voltark', t0: 80, t1: 80, x: () => `The hardware is modest: an export kit per bus, a weatherproof socket and changeover switch at each site, and solar on depot roofs that pays for itself by charging buses every day. No new vehicles. India alone is adding ten thousand electric buses under PM e-Bus Sewa, and each one could be a lifeboat before the storm and a power bank after it.` },
-    { sel: '#top', strat: 'voltark', t0: 0, t1: 0, x: () => `VoltArk is open source and runs in any browser. Plug in a real road network and a hydraulic flood model, and any city with an electric bus fleet can plan for its next storm. One fleet, two jobs: evacuate first, then energize.` },
+    { sel: '#top', t0: 0, t1: 0, s: 'voltark', x: () => `When a cyclone heads for a coastal city, two things go wrong at once. People without cars must be moved before the water rises. And after landfall the power goes out for days, at the very shelters where those people are waiting. VoltArk gives one electric bus fleet both jobs.` },
+    { sel: '#stage', t0: 9, t1: 16.5, s: 'voltark', x: () => `This simulated city has ${fmt(runs.voltark.W.city.nodes.reduce((a, n) => a + n.pop, 0))} residents. ${fmt(runs.voltark.kpi.needTotal)} people in the evacuation zone need a bus. Every road gets a flood clock: the time the forecast says the water will pass thirty centimetres. Orange roads close within two hours; red roads are under water.` },
+    { sel: '#stage', t0: 11, t1: 19, s: 'usual', x: () => { const u = runs.usual.kpi; return `Business as usual sends buses to the nearest crowd and avoids only water drivers can see. The coastal streets that flood first are reached too late: ${fmt(u.leftBehind)} people are left behind and ${u.busesStranded} ${u.busesStranded === 1 ? 'bus is' : 'buses are'} cut off with passengers aboard.`; } },
+    { sel: '#stage', t0: 3, t1: 18, s: 'voltark', x: () => { const v = runs.voltark.kpi; return `VoltArk serves first the stops whose clock runs out first, checks every route against the forecast, and boards wheelchair users and older people first. ${pct(v.evacuated / v.needTotal, 1)} get out, ${fmt(v.evacuated - runs.usual.kpi.evacuated)} more people, and no bus is caught by water.`; } },
+    { sel: '#stage', t0: 15.5, t1: 27, s: 'voltark', x: () => `Lives come first, so evacuation may use every kilowatt-hour it needs, and the buses reach the gale almost empty. So each shelter keeps one retired bus battery, charged from the grid before the storm, to carry it through the gale night, when no bus can move.` },
+    { sel: '#stage', t0: 27, t1: 80, s: 'voltark', x: () => `When the wind drops, the buses become energy couriers. They recharge at the depots from rooftop solar and second-life banks, then park at whichever site is darkest. Essential loads come first. ${pct(runs.voltark.kpi.essCoverage)} of essential load stays powered through the blackout.` },
+    { sel: '#robust', t0: 80, t1: 80, s: 'voltark', x: () => (A ? `We ran sixty different storms. VoltArk never trapped a bus and never drove in the gale. Business as usual trapped buses in ${A.summary.usual.stormsWithTrapped} of them.` : 'We ran many storms.') },
+    { sel: '#equity', t0: 80, t1: 80, s: 'voltark', x: () => { const u = runs.usual.kpi.areas.coast, v = runs.voltark.kpi.areas.coast; return `It is fairer too. Business as usual leaves ${pct(u.left / u.need)} of the coastal settlements behind. VoltArk leaves ${pct(v.left / v.need, 1)}.`; } },
+    { sel: '#schedule', t0: 80, t1: 80, s: 'voltark', x: () => `Every decision becomes an instruction: a schedule for each bus, a trip sheet for each driver, and a text message telling each stop when its bus will come.` },
+    { sel: '#electrical', t0: 80, t1: 80, s: 'voltark', x: () => `The hardware is simple: a forty kilowatt bidirectional unit, a weatherproof inlet and an interlocked changeover switch, so a bus can never back-feed the dead grid.` },
+    { sel: '#cost', t0: 80, t1: 80, s: 'voltark', x: () => { const c = V.costModel(fullParams(), runs.voltark.W.sites.length); return `No new vehicles. The storm kit costs about ${fmt(c.stormOnly / zonePeople())} rupees per resident of the evacuation zone, once. One fleet, two jobs: evacuate first, then energize.`; } },
   ];
-  document.body.firstElementChild.id = 'top';
   $('#tourBtn').addEventListener('click', () => (tour ? endTour() : startTour()));
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && tour) endTour(); });
   function startTour() {
@@ -469,13 +560,13 @@
     if (tour.i >= TOUR.length) { endTour(); return; }
     const s = TOUR[tour.i]; const text = s.x();
     tour.step = { s, text, dur: Math.max(7, text.split(/\s+/).length / 2.5 + 1.5), began: performance.now(), speaking: false };
-    setStrat(s.strat);
+    setStrat(s.s);
     const el = document.querySelector(s.sel); if (el) el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
     const cap = $('#caption'); cap.textContent = text; cap.hidden = false;
     if ($('#voice').checked && 'speechSynthesis' in window) {
       try {
         speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = 1;
+        const u = new SpeechSynthesisUtterance(text); u.lang = 'en-IN'; u.rate = 1;
         const st = tour.step; st.speaking = true; u.onend = () => { st.speaking = false; }; u.onerror = () => { st.speaking = false; };
         speechSynthesis.speak(u);
       } catch (e) { tour.step.speaking = false; }
@@ -487,22 +578,27 @@
     if (pr >= 1 && !st.speaking) nextStep();
   }
   function endTour() {
-    tour = null; $('#caption').hidden = true; $('#tourBtn').textContent = 'Play the 5-minute tour';
+    tour = null; $('#caption').hidden = true; $('#tourBtn').textContent = 'Play the 3-minute tour';
     try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
   }
 
-  const ro = new ResizeObserver(() => { layout(); if (runs) { renderFrontier(); renderTimeline(); } });
-  ro.observe($('#map'));
-  // #at-<minutes>-<strategy>[-<section>] opens a given moment (used for the report figures)
+  // #at-<minutes>-<strategy>[-<section>|-shot] opens a given moment (used for the report figures)
   function fromHash() {
-    const m = /^#at-(\d+)-(usual|clock|voltark)(?:-([a-z]+))?$/.exec(location.hash);
+    const m = /^#at-(\d+)-(usual|clock|voltark)(?:-([a-z0-9]+))?$/.exec(location.hash);
     if (!m || !runs) return;
-    t = Math.min(96, Number(m[1]) / 60); setStrat(m[2]); dirty = true;
+    t = Math.min(H(), Number(m[1]) / 60); setStrat(m[2]); dirty = true;
     if (m[3] === 'shot') { document.body.classList.add('shot'); layout(); }
     else if (m[3]) { const el = document.getElementById(m[3]); if (el) el.scrollIntoView(); }
   }
   addEventListener('hashchange', fromHash);
-  setStrat(strat);
+
+  let rsz = 0;
+  const ro = new ResizeObserver(() => {
+    clearTimeout(rsz);
+    rsz = setTimeout(() => { layout(); if (runs) { renderFrontier(); renderTimeline(); renderGantt(); renderSankey(); renderRobust(); renderLevers(); } }, 80);
+  });
+  ro.observe(document.body);
+  $('#blurb').textContent = V.STRATEGIES[strat].blurb;
   compute(fromHash);
   requestAnimationFrame(loop);
 }

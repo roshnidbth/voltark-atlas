@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" font-family="Segoe UI, Barlow, Arial, sans-serif">
+  <title>VoltArk shelter connection: single-line diagram</title>
+  <rect width="1000" height="330" fill="#ffffff"/>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#222"/></marker>
+  </defs>
+  <style>
+    .b{fill:#f4f7f9;stroke:#22313a;stroke-width:1.6}
+    .h{font-size:13px;font-weight:700;fill:#111}
+    .s{font-size:11px;fill:#333}
+    .w{stroke:#111;stroke-width:2.4;fill:none}
+    .dc{stroke:#c0392b;stroke-width:2.4;fill:none}
+    .z{fill:#fff6da;stroke:#d29b00;stroke-width:1.6}
+    .g{fill:#eaf6ee;stroke:#2f7d4f;stroke-width:1.6}
+  </style>
+  <!-- bus -->
+  <rect class="b" x="12" y="96" width="132" height="112" rx="10"/>
+  <text class="h" x="78" y="120" text-anchor="middle">E-bus</text>
+  <text class="s" x="78" y="139" text-anchor="middle">LFP battery 250 kWh</text>
+  <text class="s" x="78" y="155" text-anchor="middle">about 600–750 V DC</text>
+  <text class="s" x="78" y="171" text-anchor="middle">BMS: export floor 10%</text>
+  <text class="s" x="78" y="194" text-anchor="middle">CCS2 inlet</text>
+  <!-- DC link -->
+  <path class="dc" d="M144,152 H188"/>
+  <text class="s" x="166" y="142" text-anchor="middle" fill="#c0392b">DC</text>
+  <!-- bidirectional unit -->
+  <rect class="z" x="188" y="86" width="170" height="132" rx="10"/>
+  <text class="h" x="273" y="110" text-anchor="middle">Bidirectional DC unit</text>
+  <text class="s" x="273" y="128" text-anchor="middle">40 kW, ISO 15118-20 V2G</text>
+  <text class="s" x="273" y="144" text-anchor="middle">grid-forming 415 V 3-ph 50 Hz</text>
+  <text class="s" x="273" y="160" text-anchor="middle">anti-islanding, N-E bond</text>
+  <text class="s" x="273" y="176" text-anchor="middle">energy manager: sheds fans</text>
+  <text class="s" x="273" y="192" text-anchor="middle">when stored kWh runs short</text>
+  <text class="s" x="273" y="208" text-anchor="middle">(or on-board V2L inverter)</text>
+  <!-- cable -->
+  <path class="w" d="M358,152 H448"/>
+  <text class="s" x="403" y="142" text-anchor="middle">25 m, 4C 16 mm² Cu</text>
+  <text class="s" x="403" y="170" text-anchor="middle">armoured, ΔV 0.9%</text>
+  <!-- inlet -->
+  <rect class="b" x="448" y="110" width="104" height="84" rx="8"/>
+  <text class="h" x="500" y="132" text-anchor="middle">Wall inlet</text>
+  <text class="s" x="500" y="150" text-anchor="middle">IEC 60309 63 A</text>
+  <text class="s" x="500" y="166" text-anchor="middle">5-pin, IP67</text>
+  <text class="s" x="500" y="182" text-anchor="middle">above flood level</text>
+  <path class="w" d="M552,152 H598"/>
+  <!-- changeover -->
+  <rect class="b" x="598" y="96" width="132" height="112" rx="8"/>
+  <text class="h" x="664" y="118" text-anchor="middle">Changeover</text>
+  <text class="s" x="664" y="136" text-anchor="middle">63 A 4-pole</text>
+  <text class="s" x="664" y="152" text-anchor="middle">GRID · OFF · BUS</text>
+  <text class="s" x="664" y="168" text-anchor="middle">mechanical interlock:</text>
+  <text class="s" x="664" y="184" text-anchor="middle">never back-feeds</text>
+  <text class="s" x="664" y="200" text-anchor="middle">the dead grid</text>
+  <!-- grid -->
+  <path class="w" d="M664,96 V52"/>
+  <rect class="g" x="604" y="16" width="120" height="36" rx="6"/>
+  <text class="h" x="664" y="39" text-anchor="middle">Utility supply</text>
+  <path class="w" d="M730,152 H770"/>
+  <!-- sub-board -->
+  <rect class="b" x="770" y="26" width="218" height="290" rx="10"/>
+  <text class="h" x="879" y="48" text-anchor="middle">Essential sub-board</text>
+  <text class="s" x="879" y="65" text-anchor="middle">RCCB 63 A 30 mA · local earth pit</text>
+  <g class="s">
+    <text x="786" y="94">MCB 3 × 10 A</text><text x="884" y="94">LED lighting</text>
+    <text x="786" y="116">MCB 2 × 16 A</text><text x="884" y="116">Phone charging</text>
+    <text x="786" y="138">MCB 1 × 16 A</text><text x="884" y="138">Medical: fridge,</text>
+    <text x="884" y="152">oxygen</text>
+    <text x="786" y="174">MCB 1 × 16 A</text><text x="884" y="174">Spare (purifier)</text>
+    <text x="786" y="206">Contactor + 3 × 20 A</text><text x="786" y="220">Fans (comfort, shed first)</text>
+  </g>
+  <line x1="780" y1="190" x2="978" y2="190" stroke="#999" stroke-dasharray="4 3"/>
+  <text class="s" x="879" y="250" text-anchor="middle" font-weight="700">Night load, 3,000 people</text>
+  <text class="s" x="879" y="268" text-anchor="middle">essential 13.0 kW · with fans 31.0 kW</text>
+  <text class="s" x="879" y="286" text-anchor="middle">I = 40 kW / (√3 × 415 V × 0.95)</text>
+  <text class="s" x="879" y="302" text-anchor="middle">= 58.6 A → 63 A devices</text>
+  <text class="s" x="12" y="262">Protection: the inverter limits fault current to about 1.2–1.5 × rated, too low to trip MCBs reliably,</text>
+  <text class="s" x="12" y="280">so 30 mA RCDs give shock protection on the final circuits and the unit's own over-current trip</text>
+  <text class="s" x="12" y="298">protects the cable. The unit bonds neutral to earth only while islanded (TN-S at the shelter).</text>
+</svg>

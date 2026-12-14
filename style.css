@@ -105,3 +105,57 @@ pre,.scroll{overflow-x:auto}
 @media (max-width:600px){.row{grid-template-columns:6.5em minmax(0,1fr) 4.6em}.mapbox{aspect-ratio:.95;min-height:340px}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 body.shot>header,body.shot>footer,body.shot main>section:not(#stage),body.shot .band2{display:none}body.shot .stage{padding:12px 16px}
+/* v2 panels */
+.navrow{display:flex;gap:4px 18px;flex-wrap:nowrap;padding-bottom:10px;font-size:14px;white-space:nowrap}
+.navrow a{flex:none;color:var(--mute);text-decoration:none;padding:6px 0}
+.navrow a:hover{color:var(--ink);text-decoration:underline}
+.marks{position:relative;height:30px;margin-top:-8px}
+.marks span:nth-child(even){top:14px}
+.marks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.marks span:first-child{transform:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.key{margin:0;font-size:12.5px;color:var(--mute);line-height:1.4}
+.robustfigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:6px 0 16px}
+.robustfigs .fig{background:var(--panel);border-radius:10px;padding:12px 14px}
+.eqgroup{margin-bottom:12px}
+.eqgroup>b{display:block;font-size:15px;margin-bottom:2px}
+.eqgroup small{color:var(--mute);font-weight:400}
+.eqbars .row{grid-template-columns:9.5em minmax(0,1fr) 7.5em}
+.gantt{overflow-x:auto;background:var(--panel);border-radius:10px;padding:8px 10px}
+.ganttsvg{width:100%;min-width:760px;display:block}
+.ganttsvg text{fill:var(--mute);font:11px var(--body)}
+.ganttsvg .lab{fill:#ff8db3;font-weight:700}
+.ganttsvg .hit{cursor:pointer}
+.ganttkey{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:8px 0 14px}
+.ganttkey i{display:inline-block;width:14px;height:9px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.tripbox{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px;align-items:start}
+.tripside{background:var(--panel);border-radius:10px;padding:12px 14px;display:grid;gap:8px}
+.tripside label{font-weight:600}
+.tripscroll{max-height:340px;overflow:auto;background:var(--panel);border-radius:10px}
+.tripscroll table{font-size:14px}
+.tripscroll th{position:sticky;top:0;background:var(--panel)}
+.sms{background:#0b1d20;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.sms p{margin:6px 0 8px;font-size:14px}
+.chart.tall{height:330px}
+.mt{margin-top:16px}
+.trio{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+.tornado{display:grid;gap:2px}
+.trow{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.trow>span:first-child small{display:block;color:var(--mute);font-size:12.5px}
+.trow.thead{font-weight:600;color:var(--mute);font-size:13px}
+.trk{position:relative;display:block;height:14px;background:#0b1d20;border-radius:4px}
+.trk i{position:absolute;top:0;bottom:0;background:var(--accent);border-radius:4px;opacity:.85}
+.trk em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);transform:translateX(-1px)}
+.trow small{color:var(--mute);font-size:12.5px}
+.storms{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:14px}
+.storms button{text-align:left;padding:10px 14px;display:grid;gap:2px;min-height:64px;line-height:1.3}
+.storms button span{font-size:13px;color:var(--mute)}
+.storms button[aria-checked=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.storms button[aria-checked=true] b{color:var(--accent)}
+.elec{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+.elec .scroll{max-width:920px}
+figure.white{background:#fff;padding:8px}
+figure.white img{width:100%;display:block}
+#loadtab{font-size:14px}
+#loadtab tfoot td{color:var(--mute);font-size:13px;border-bottom:0}
+@media (max-width:900px){.tripbox,.trio,.elec{grid-template-columns:minmax(0,1fr)}.trow{grid-template-columns:minmax(0,1fr)}.trow.thead{display:none}}
