@@ -20,6 +20,9 @@
 
   const DEFAULTS = {
     seed: 7,
+    city: '',               // '' = the synthetic case-study city; otherwise the id of a registered VoltArk Atlas city
+    groundCorrection: 0,    // m added to Atlas ground heights (negative: SRTM reads tree tops and roofs)
+    surgeReach: 4000,       // m, Atlas cities: inland distance over which the surge falls to 37% (coastDecay is the synthetic city's)
     gridW: 18, gridH: 12, spacing: 450,
     // timeline
     startClock: 6,          // evacuation order at 06:00, day 1
@@ -122,6 +125,16 @@
     return top;
   };
 
+  // ---------- real cities (VoltArk Atlas, see atlas.js) ----------
+  const CITIES = {};
+  function registerCity(city) { CITIES[city.id] = city; worldCache = null; designCache = null; }
+  function cityOf(P) {
+    if (!P.city) return null;
+    const c = CITIES[P.city];
+    if (!c) throw new Error(`City "${P.city}" is not loaded`);
+    return c;
+  }
+
   // ---------- city ----------
   function smoothNoise(W, H, rng) {
     let a = new Float64Array(W * H).map(() => rng() - 0.5);
@@ -142,6 +155,8 @@
   }
 
   function buildCity(P) {
+    const real = cityOf(P);
+    if (real) return real;
     const rng = mulberry32(P.seed);
     const W = P.gridW, H = P.gridH, S = P.spacing;
     const widthM = (W - 1) * S, heightM = (H - 1) * S;
@@ -219,7 +234,96 @@
     return Math.max(0, coastal, fluvial) + hz[2] * n.low;
   }
 
+  // Real cities: a connected bathtub on the 100 m Atlas raster. Surge spreads inland from the sea, falling off with
+  // distance from the coast; the river rises from its channel. Water only reaches ground it can flow to, so dunes and
+  // embankments hold it back. Rain ponds in local hollows. Ground heights can be shifted by P.groundCorrection.
+  const workspaces = new WeakMap();
+  function workspace(G) {
+    let ws = workspaces.get(G);
+    if (!ws) { ws = { q: new Int32Array(G.n), mark: new Uint32Array(G.n), stamp: 0, decay: new Map() }; workspaces.set(G, ws); }
+    return ws;
+  }
+  function decayFor(G, ws, key, dist, scale) {
+    let a = ws.decay.get(key);
+    if (!a) { a = new Float32Array(G.n); for (let i = 0; i < G.n; i++) a[i] = Math.exp(-dist[i] / scale); ws.decay.set(key, a); }
+    return a;
+  }
+  // Connected spread from seed cells: water at `base + rise * dec` reaches every cell joined to a seed through cells
+  // lower than that level. Calls hit(j, level) for each land cell reached.
+  function spread(G, ws, ground, seeds, base, rise, dec, hit) {
+    const n = G.n, W = G.W, cls = G.cls, q = ws.q, mark = ws.mark;
+    const stamp = ++ws.stamp; let h = 0, t = 0;
+    for (let k = 0; k < seeds.length; k++) { const i = seeds[k]; mark[i] = stamp; q[t++] = i; }
+    while (h < t) {
+      const i = q[h++], x = i % W;
+      for (let d = 0; d < 4; d++) {
+        const j = d === 0 ? (x > 0 ? i - 1 : -1) : d === 1 ? (x < W - 1 ? i + 1 : -1) : d === 2 ? i - W : i + W;
+        if (j < 0 || j >= n || mark[j] === stamp) continue;
+        const level = (base ? base[j] : 0) + rise * dec[j];
+        if (level <= ground[j]) continue;
+        mark[j] = stamp; q[t++] = j;
+        if (cls[j] === 0) hit(j, level);
+      }
+    }
+  }
+  // Ground the flood is measured from: height + correction, raised to the normal water level where low ground is
+  // joined to the sea or the river in fair weather (radar heights read wetlands and banks too low). Only the rise counts.
+  function groundFor(G, ws, P) {
+    const corr = P.groundCorrection || 0, key = 'ground' + corr;
+    let g = ws.decay.get(key);
+    if (g) return g;
+    g = new Float32Array(G.n);
+    for (let i = 0; i < G.n; i++) g[i] = G.cls[i] === 0 ? G.z[i] + corr : G.z[i];
+    const zero = new Float32Array(G.n);
+    spread(G, ws, g, G.seaIdx, null, 0, zero, (j) => { if (g[j] < 0) g[j] = 0; });
+    if (G.riverIdx.length) spread(G, ws, g, G.riverIdx, G.zr, 0, zero, (j, level) => { if (level > g[j]) g[j] = level; });
+    ws.decay.set(key, g);
+    return g;
+  }
+  function gridDepth(P, G, hz, out, ws, noPond) {
+    const cls = G.cls, ground = groundFor(G, ws, P);
+    out.fill(0);
+    const hit = (j, level) => { if (level - ground[j] > out[j]) out[j] = level - ground[j]; };
+    if (hz[0] > 0.02 && G.seaIdx.length) spread(G, ws, ground, G.seaIdx, null, hz[0], decayFor(G, ws, 'c' + P.surgeReach, G.dc, P.surgeReach), hit);
+    if (hz[1] > 0.02 && G.riverIdx.length) spread(G, ws, ground, G.riverIdx, G.zr, hz[1], decayFor(G, ws, 'r', G.dr, 1600), hit);
+    if (hz[2] > 0 && !noPond) { const low = G.low, p = hz[2]; for (let i = 0; i < G.n; i++) if (cls[i] === 0) out[i] += p * low[i]; }
+    return out;
+  }
+  function atlasFlood(P, city, mult, noPond) {
+    const G = city.grid, ws = workspace(G);
+    const steps = Math.floor(P.horizon / FS) + 1;
+    const N = city.nodes.length, E = city.edges.length;
+    const depth = new Float32Array(N * steps), closed = new Uint8Array(E * steps);
+    const cd = new Float32Array(G.n);
+    for (let s = 0; s < steps; s++) {
+      const hz = hazards(P, s * FS, mult);
+      if (hz[0] <= 0.02 && hz[1] <= 0.02 && (hz[2] <= 0 || noPond)) continue; // dry
+      gridDepth(P, G, hz, cd, ws, noPond);
+      for (let i = 0; i < N; i++) depth[i * steps + s] = cd[city.nodes[i].cell];
+      for (let e = 0; e < E; e++) {
+        const ed = city.edges[e]; let m = Math.max(depth[ed.a * steps + s], depth[ed.b * steps + s]);
+        const cs = ed.cells;
+        for (let k = 0; k < cs.length && m <= P.wadeLimit; k++) if (cd[cs[k]] > m) m = cd[cs[k]];
+        if (m > P.wadeLimit) closed[e * steps + s] = 1;
+      }
+    }
+    return { steps, depth, closed };
+  }
+  // Flood depth on every raster cell at time t (actual flood, or the forecast with actual === false), for maps.
+  function floodGrid(W, t, actual) {
+    const city = W.city; if (!city.atlas) return null;
+    const mult = actual === false ? 1 : 1 + (W.P.forecastError || 0);
+    const s = clamp(Math.floor(t / FS), 0, W.steps - 1);
+    const key = s + ':' + mult;
+    if (W.__fg && W.__fg.key === key) return W.__fg.out;
+    const out = new Float32Array(city.grid.n);
+    gridDepth(W.P, city.grid, hazards(W.P, s * FS, mult), out, workspace(city.grid));
+    W.__fg = { key, out };
+    return out;
+  }
+
   function buildFlood(P, city, mult) {
+    if (city.atlas) return atlasFlood(P, city, mult);
     const steps = Math.floor(P.horizon / FS) + 1;
     const N = city.nodes.length, E = city.edges.length;
     const depth = new Float32Array(N * steps);
@@ -265,9 +369,9 @@
   // design storm keeps dry, and stay put whatever storm is simulated.
   let designCache = null;
   function designPeak(P) {
-    const key = [P.seed, P.gridW, P.gridH, P.spacing].join('|');
+    const key = [P.city || '', P.groundCorrection || 0, P.surgeReach, P.seed, P.gridW, P.gridH, P.spacing].join('|');
     if (designCache && designCache.key === key) return designCache.peak;
-    const Pd = Object.assign({}, DEFAULTS, { seed: P.seed, gridW: P.gridW, gridH: P.gridH, spacing: P.spacing });
+    const Pd = Object.assign({}, DEFAULTS, { seed: P.seed, gridW: P.gridW, gridH: P.gridH, spacing: P.spacing, city: P.city || '', groundCorrection: P.groundCorrection || 0, surgeReach: P.surgeReach });
     const city = buildCity(Pd); const f = buildFlood(Pd, city, 1);
     const N = city.nodes.length, peak = new Float32Array(N);
     for (let i = 0; i < N; i++) for (let k = 0; k < f.steps; k++) { const d = f.depth[i * f.steps + k]; if (d > peak[i]) peak[i] = d; }
@@ -275,7 +379,7 @@
     return peak;
   }
 
-  const WORLD_KEYS = ['seed', 'gridW', 'gridH', 'spacing', 'horizon', 'landfall', 'surgePeak', 'surgeRise', 'surgeFall', 'coastDecay',
+  const WORLD_KEYS = ['city', 'groundCorrection', 'surgeReach', 'seed', 'gridW', 'gridH', 'spacing', 'horizon', 'landfall', 'surgePeak', 'surgeRise', 'surgeFall', 'coastDecay',
     'riverPeak', 'riverPeakTime', 'riverRise', 'riverFall', 'pondPeak', 'pondStart', 'pondPeakTime', 'pondFall', 'wadeLimit',
     'forecastError', 'needShare', 'vulnerableShare'];
   let worldCache = null;
@@ -304,6 +408,120 @@
     }
     // sites on ground the design storm keeps dry
     const dPeak = designPeak(P);
+    const { sites, depots, stops, siteAt } = city.atlas ? placeAtlas(P, city, dPeak, peakF, rng) : placeSynthetic(P, city, dPeak, peakF, rng);
+    return finishWorld(P, key, city, fc, ac, steps, peakF, peakA, cutF, cutA, sites, siteAt, stops, depots);
+  }
+
+  // Real city: depots at mapped bus stations, shelters at mapped cyclone shelters, schools and public buildings,
+  // health centres, water works and telecom masts from OpenStreetMap, all on ground the design storm keeps dry.
+  // Where the map has too few, the gap is filled with clearly labelled assumed sites.
+  function placeAtlas(P, city, dPeak, peakF, rng) {
+    const nodes = city.nodes;
+    // dry: ground the design storm keeps dry; where too little is, the driest fifth of the city
+    const sortedPeak = Array.from(dPeak).sort((a, b) => a - b);
+    const dryLimit = Math.max(0.05, sortedPeak[Math.floor(sortedPeak.length * 0.2)]);
+    const dry = (id) => dPeak[id] <= dryLimit;
+    const taken = new Set();
+    const dist = (a, b) => Math.hypot(nodes[a].x - nodes[b].x, nodes[a].y - nodes[b].y);
+    const ofType = (type) => city.pois.filter((p) => p.type === type).sort((a, b) => b.score - a.score || a.node - b.node);
+    const pick = (cands, k, gap) => {
+      const out = [];
+      for (const c of cands) {
+        if (out.length >= k) break;
+        if (taken.has(c.node) || !dry(c.node) || out.some((o) => dist(o.node, c.node) < gap)) continue;
+        out.push(c); taken.add(c.node);
+      }
+      return out;
+    };
+    // depots: mapped bus stations at least 1.5 km apart, else inland junctions on main roads
+    const dep = pick(ofType('depot'), 2, 1500).map((c) => ({ node: c.node, name: c.name || 'Bus station', src: 'osm' }));
+    if (dep.length < 2) {
+      const main = new Set(); for (const e of city.edges) if (e.kind === 'arterial') { main.add(e.a); main.add(e.b); }
+      let pool = nodes.filter((n) => dry(n.id) && !taken.has(n.id) && main.has(n.id));
+      if (pool.length < 2) pool = nodes.filter((n) => dry(n.id) && !taken.has(n.id));
+      if (pool.length < 2) pool = nodes.filter((n) => !taken.has(n.id));
+      pool.sort((a, b) => b.dc - a.dc || a.id - b.id);
+      const inland = pool.slice(0, Math.max(1, Math.ceil(pool.length / 3)));
+      while (dep.length < 2 && inland.length) {
+        const far = (n) => (dep.length ? Math.min(...dep.map((d) => dist(d.node, n.id))) : n.dc);
+        const best = inland.reduce((b, n) => (far(n) > far(b) ? n : b), inland[0]);
+        dep.push({ node: best.id, name: 'assumed site on a main road', src: 'assumed' }); taken.add(best.id);
+        inland.splice(inland.indexOf(best), 1);
+      }
+    }
+    const depots = dep.map((d, i) => ({ id: i, node: d.node, name: `Depot ${'AB'[i]} (${d.name})`, pvShare: 0.5, src: d.src }));
+    const sites = [];
+    const add = (type, c, src) => {
+      const T = SITE_TYPES[type];
+      sites.push({ id: sites.length, type, node: c.node, name: c.name || T.label, src, weight: T.weight, backupH: T.backupH, essKW: T.essKW || 0, fullKW: T.fullKW || 0 });
+    };
+    // ground the forecast surge or river floods (rain ponding alone does not force anyone out)
+    const danger = atlasFlood(P, city, 1, true), dPk = new Float32Array(nodes.length);
+    for (let i = 0; i < nodes.length; i++) for (let s = 0; s < danger.steps; s++) { const d = danger.depth[i * danger.steps + s]; if (d > dPk[i]) dPk[i] = d; }
+    const inZone = (n) => dPk[n.id] > 0.2 || n.dc < 900 || (city.hasRiver && n.dr < 650);
+    const K = 10;
+    pick(ofType('shelter'), K, 500).forEach((c) => add('shelter', c, 'osm'));
+    if (sites.length < K) {
+      // assumed relief centres: dry junctions outside the zone, as close as possible to the people who will need them,
+      // at least 900 m from any other shelter
+      const people = nodes.filter((n) => inZone(n) && n.pop > 0);
+      const cands = nodes.filter((n) => dry(n.id) && !taken.has(n.id) && !inZone(n)).map((n) => {
+        let w = 0; for (const z of people) { const d = Math.hypot(z.x - n.x, z.y - n.y); if (d < 4000) w += z.pop * (1 - d / 4000); }
+        return { n, w };
+      }).sort((a, b) => b.w - a.w || a.n.id - b.n.id);
+      for (const c of cands) {
+        if (sites.length >= K) break;
+        if (sites.some((s) => dist(s.node, c.n.id) < 900)) continue;
+        add('shelter', { node: c.n.id, name: 'Relief centre (assumed)' }, 'assumed'); taken.add(c.n.id);
+      }
+      if (sites.length < K) farthestPick(nodes.filter((n) => dry(n.id)), K - sites.length, taken, rng).forEach((n) => add('shelter', { node: n.id, name: 'Relief centre (assumed)' }, 'assumed'));
+    }
+    sites.forEach((s, i) => { s.code = String.fromCharCode(65 + i); s.name = `Shelter ${s.code}: ${s.name}`; });
+    pick(ofType('health'), 3, 400).forEach((c) => add('health', c, 'osm'));
+    pick(ofType('water'), 3, 400).forEach((c) => add('water', c, 'osm'));
+    pick(ofType('telecom'), 2, 400).forEach((c) => add('telecom', c, 'osm'));
+    const siteAt = new Int32Array(nodes.length).fill(-1); sites.forEach((s) => { siteAt[s.node] = s.id; });
+    // the evacuation zone: flooded ground plus 900 m of coast and 650 m of river bank, as for the synthetic city
+    const zone = [];
+    for (const n of nodes) {
+      n.zone = inZone(n) && siteAt[n.id] < 0 && !taken.has(n.id);
+      if (n.zone && n.pop > 0) zone.push(n);
+    }
+    // pick-up points: the most populous zone junctions at least 350 m apart; everyone else walks to the nearest one
+    const GS = 350, cellKey = (x, y) => Math.floor(x / GS) * 100003 + Math.floor(y / GS);
+    const grid = new Map(), points = [];
+    const nearest = (n, within) => {
+      let best = null, bd = within;
+      const gx = Math.floor(n.x / GS), gy = Math.floor(n.y / GS);
+      for (let r = 1; r <= 6 && !best; r++) {
+        for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) for (const p of grid.get((gx + dx) * 100003 + gy + dy) || []) {
+          const d = Math.hypot(p.x - n.x, p.y - n.y); if (d < bd) { bd = d; best = p; }
+        }
+        if (within <= GS) break;
+      }
+      return best;
+    };
+    for (const n of zone.slice().sort((a, b) => b.pop - a.pop || a.id - b.id)) {
+      if (nearest(n, GS)) continue;
+      points.push(n); const k = cellKey(n.x, n.y); (grid.get(k) || grid.set(k, []).get(k)).push(n);
+    }
+    const people = new Map(points.map((p) => [p.id, 0]));
+    for (const n of zone) { const p = nearest(n, Infinity); if (p) people.set(p.id, people.get(p.id) + n.pop); }
+    const stops = [];
+    for (const p of points) {
+      const need = Math.round(people.get(p.id) * P.needShare); if (need < 1) continue;
+      const needV = Math.round(need * P.vulnerableShare * (0.8 + 0.4 * rng()));
+      const area = p.dc < 900 ? 'coast' : city.hasRiver && p.dr < 650 ? 'river' : 'lowland';
+      stops.push({ id: stops.length, node: p.id, need, needV, area });
+    }
+    // shelter places: 30% more than the people who need a bus, shared evenly (real capacities can replace this)
+    const needAll = stops.reduce((a, s) => a + s.need, 0), nSh = sites.filter((s) => s.type === 'shelter').length;
+    const cap = Math.max(800, Math.ceil(needAll * 1.3 / Math.max(1, nSh) / 100) * 100);
+    for (const s of sites) if (s.type === 'shelter') s.cap = cap;
+    return { sites, depots, stops, siteAt };
+  }
+
+  function placeSynthetic(P, city, dPeak, peakF, rng) {
     const dry = city.nodes.filter((n) => dPeak[n.id] < 0.05);
     const taken = new Set();
     const depotA = dry.filter((n) => n.dc > 1500 && n.dc < 2300 && n.side === 0).sort((a, b) => Math.abs(a.x - city.widthM * 0.3) - Math.abs(b.x - city.widthM * 0.3))[0];
@@ -321,7 +539,7 @@
     addSites('health', farthestPick(dry.filter((n) => n.dc > 1800 && n.dr > 800), 2, taken, rng));
     addSites('water', farthestPick(dry.filter((n) => n.dc > 1500 && n.dr > 700), 3, taken, rng));
     addSites('telecom', farthestPick(dry, 2, taken, rng));
-    const siteAt = new Int32Array(N).fill(-1); sites.forEach((s) => { siteAt[s.node] = s.id; });
+    const siteAt = new Int32Array(city.nodes.length).fill(-1); sites.forEach((s) => { siteAt[s.node] = s.id; });
     // people: the official evacuation zone is where the forecast floods, plus coastal and river buffers
     const cx = city.widthM * 0.5, cy = city.heightM * 0.45;
     const stops = [];
@@ -337,6 +555,11 @@
         stops.push({ id: stops.length, node: n.id, need, needV, area });
       }
     }
+    return { sites, depots, stops, siteAt };
+  }
+
+  function finishWorld(P, key, city, fc, ac, steps, peakF, peakA, cutF, cutA, sites, siteAt, stops, depots) {
+    const N = city.nodes.length;
     // static time to the nearest shelter (hours at free flow), for fast candidate scoring
     const nearShelterH = new Float64Array(N).fill(Infinity);
     {
@@ -352,7 +575,8 @@
       }
     }
     // gauges: the tide gauge sits at the coast, the river gauge on the bank nearest the channel
-    const gauges = { coast: city.nodes.reduce((a, n) => (n.dc < a.dc ? n : a)).id, river: city.nodes.reduce((a, n) => (n.dr < a.dr ? n : a)).id };
+    const coastG = city.nodes.reduce((a, n) => (n.dc < a.dc ? n : a)).id;
+    const gauges = { coast: coastG, river: city.atlas && !city.hasRiver ? coastG : city.nodes.reduce((a, n) => (n.dr < a.dr ? n : a)).id };
     const levels = new Map([[1, { fc, cutF }]]);
     const level = (m) => {
       if (!levels.has(m)) {
@@ -362,7 +586,16 @@
       }
       return levels.get(m);
     };
-    const W = { P, city, fc, ac, steps, peakF, peakA, cutF, cutA, sites, siteAt, stops, depots, nearShelterH, gauges, level };
+    const homeKm = new Float64Array(N).fill(Infinity);
+    {
+      const h = new Heap(); const done = new Uint8Array(N);
+      for (const d of depots) { homeKm[d.node] = 0; h.push(0, d.node); }
+      while (h.size()) {
+        const u = h.pop(); if (done[u]) continue; done[u] = 1;
+        for (const { e, to } of city.adj[u]) { const k = homeKm[u] + city.edges[e].len / 1000; if (k < homeKm[to]) { homeKm[to] = k; h.push(k, to); } }
+      }
+    }
+    const W = { P, city, fc, ac, steps, peakF, peakA, cutF, cutA, sites, siteAt, stops, depots, nearShelterH, homeKm, gauges, level };
     worldCache = { key, W };
     return W;
   }
@@ -449,6 +682,8 @@
     const strat = STRATEGIES[stratKey];
     const reserveShare = strat.reserve === null ? P.reserve : strat.reserve;
     const cap = P.busCapacity, full = P.batteryKWh, floorKWh = P.socFloor * full, reserveKWh = reserveShare * full;
+    // On a real city a site can be far from both depots, so a powering bus keeps enough to drive back to one.
+    const keepAt = (node) => (W.city.atlas ? Math.max(floorKWh, W.homeKm[node] * P.kwhPerKm * 1.25 + 2) : floorKWh);
     const margin = strat.plan ? P.safetyMargin : 0;
     const city = W.city;
     const stops = W.stops.map((s) => Object.assign({}, s, { boarded: 0, boardedV: 0, claimed: 0, trapped: 0 }));
@@ -458,7 +693,7 @@
     const stopAt = new Int32Array(city.nodes.length).fill(-1); stops.forEach((s) => { stopAt[s.node] = s.id; });
     const buses = [];
     for (let i = 0; i < P.buses; i++) {
-      const d = W.depots[i % 2];
+      const d = W.depots[i % W.depots.length];
       const n = city.nodes[d.node];
       buses.push({ id: i, node: d.node, x: n.x, y: n.y, home: d.id, soc: P.startSoC * full, state: ST.WAIT, path: null, k: 0, checked: false,
         purpose: '', target: -1, duty: -1, hub: -1, load: 0, loadV: 0, claim: 0, until: P.mobilise + (i % 4) * 0.25, site: -1, km: 0, evacKWh: 0, storm: 0, trapped: 0, done: false,
@@ -525,7 +760,8 @@
       let best = null, bs = 0;
       for (const s of sites) {
         const ta = res.arr[s.node]; if (!isFinite(ta) || ta > latest) continue;
-        const score = siteNeedScore(s, t, b, Math.max(1, b.soc - floorKWh)) / (1 + 2 * (ta - t));
+        if (city.atlas && b.soc - pathKm(W, pathTo(W, res, s.node)) * P.kwhPerKm * 1.1 < keepAt(s.node) + 1) continue; // could not get home again
+        const score = siteNeedScore(s, t, b, Math.max(1, b.soc - keepAt(s.node))) / (1 + 2 * (ta - t));
         if (score > bs) { bs = score; best = s; }
       }
       if (!best) {
@@ -660,13 +896,24 @@
         return;
       }
       if (strat.power && !gridUp(t)) {
-        if (b.soc <= floorKWh + 0.05 * full) {
+        if (b.soc <= keepAt(b.node) + 0.05 * full) {
           let best = null;
           for (const d of W.depots) { const p = routeTo(b, d.node, t); if (p && (!best || p[p.length - 1].t < best.p[best.p.length - 1].t)) best = { p, d }; }
           if (best) { b.site = -1; b.hub = best.d.id; go(b, best.p, 'hub', best.d.id, t); } else b.until = t + 0.5;
           return;
         }
         if (!goSite(b, t, t + 6)) b.until = t + 0.5;
+        return;
+      }
+      if (city.atlas) { // real cities: depots can be far apart, so a bus finishes at the nearest depot its battery can reach
+        b.done = true;
+        if (W.depots.some((d) => d.node === b.node)) { b.state = gridUp(t) ? ST.CHARGE : ST.PARK; return; }
+        let best = null;
+        for (const d of W.depots) {
+          const p = routeTo(b, d.node, t);
+          if (p && pathKm(W, p) * P.kwhPerKm * 1.15 < b.soc - 1 && (!best || p[p.length - 1].t < best.p[best.p.length - 1].t)) best = { p, d };
+        }
+        if (best) go(b, best.p, 'depot', best.d.id, t); else b.state = ST.PARK;
         return;
       }
       if (!b.done || b.node !== W.depots[b.home].node) { b.done = true; goHome(b, t); }
@@ -712,7 +959,7 @@
         b.state = ST.STRANDED; K.trapped += b.load; K.trappedV += b.loadV; K.stranded++; b.trapped = b.load;
         if (tr) { tr.trapped = true; stops[tr.stop].trapped += b.load; }
         note(b, t, 'trapped', { n: b.load });
-        log(t, `Bus ${b.id + 1} cut off with ${b.load} passengers`);
+        log(t, `Bus ${b.id + 1} cut off with ${b.load} passenger${b.load === 1 ? '' : 's'}`);
         return;
       }
       sites[r.site].reserved += b.load;
@@ -768,6 +1015,7 @@
         const a = city.nodes[b.path[b.k].n], c = city.nodes[b.path[b.k + 1].n];
         const t0 = b.path[b.k].t, t1 = b.path[b.k + 1].t;
         const f = clamp((t - t0) / Math.max(1e-6, t1 - t0), 0, 1);
+        if (city.atlas) return alongEdge(city.edges[b.path[b.k + 1].e], b.path[b.k].n, f);
         return [a.x + (c.x - a.x) * f, a.y + (c.y - a.y) * f];
       }
       const n = city.nodes[b.node]; return [n.x, n.y];
@@ -831,10 +1079,11 @@
         if (ess <= 0) continue;
         if (W.ac.depth[s.node * W.steps + stepOf(W, t)] > 0.5) continue; // site itself flooded: out of service
         s.essDem += ess * DT; s.fullDem += fullKW * DT;
-        const here = buses.filter((b) => b.state === ST.POWER && b.site === s.id && b.soc > floorKWh);
+        const keep = keepAt(s.node);
+        const here = buses.filter((b) => b.state === ST.POWER && b.site === s.id && b.soc > keep);
         const hasPack = strat.power && P.shelterPackKWh > 0 && s.type === 'shelter';
         if (!here.length && pack[s.id] < 0.5) continue;
-        const busE = here.reduce((a, b) => a + b.soc - floorKWh, 0);
+        const busE = here.reduce((a, b) => a + b.soc - keep, 0);
         const stored = busE * P.inverterEff + pack[s.id] * P.storeEff;
         const leftH = P.gridFail + P.outageHours - t;
         const target = stored > ess * leftH * 1.1 ? fullKW : ess; // fans only from surplus energy
@@ -846,7 +1095,7 @@
         let need = (busServe + packCharge) * DT / P.inverterEff, drawn = 0;
         const list = here.sort((a, b2) => a.soc - b2.soc);
         for (let j = 0; j < list.length; j++) {
-          const take = Math.min(need / (list.length - j), list[j].soc - floorKWh);
+          const take = Math.min(need / (list.length - j), list[j].soc - keep);
           list[j].soc -= take; need -= take; drawn += take;
         }
         K.exportDraw += drawn;
@@ -885,7 +1134,7 @@
       if (strat.power && t >= P.windResume && !gridUp(t) && i % 60 === 0) rebalance(t);
       // a powering bus that runs low heads for the solar hub once roads allow
       if (strat.power && i % 30 === 0 && moving(t) && !gridUp(t)) {
-        for (const b of buses) if (b.state === ST.POWER && b.soc <= floorKWh + 0.03 * full) { b.state = ST.WAIT; b.until = t; decide(b, t); }
+        for (const b of buses) if (b.state === ST.POWER && b.soc <= keepAt(b.node) + 0.03 * full) { b.state = ST.WAIT; b.until = t; decide(b, t); }
       }
       if (strat.power && t >= P.windResume && !gridUp(t)) {
         for (const b of buses) if (b.state === ST.PARK || b.state === ST.CHARGE) { b.state = ST.WAIT; b.until = t; }
@@ -1055,5 +1304,15 @@
     return f.depth[node * W.steps + stepOf(W, t)];
   }
 
-  return { DEFAULTS, STRATEGIES, SITE_TYPES, STORMS, ST, buildWorld, simulate, compare, frontier, sampleStorms, ensemble, timeline, costModel, depthAt, clockOf, closedNow, hazards, readyShare, solarKW, condition, siteDemand, DT, FS };
+  // A point a fraction f of the way along a real street, travelling from node `from`.
+  function alongEdge(E, from, f) {
+    const pts = E.pts, cum = E.cum, L = cum[cum.length - 1];
+    const s = (from === E.a ? f : 1 - f) * L;
+    let k = 1; while (k < cum.length - 1 && cum[k] < s) k++;
+    const u = clamp((s - cum[k - 1]) / Math.max(1e-6, cum[k] - cum[k - 1]), 0, 1);
+    return [pts[2 * k - 2] + (pts[2 * k] - pts[2 * k - 2]) * u, pts[2 * k - 1] + (pts[2 * k + 1] - pts[2 * k - 1]) * u];
+  }
+  const getCity = (id) => CITIES[id] || null;
+
+  return { DEFAULTS, STRATEGIES, SITE_TYPES, STORMS, ST, buildWorld, simulate, compare, frontier, sampleStorms, ensemble, timeline, costModel, depthAt, clockOf, closedNow, hazards, readyShare, solarKW, condition, siteDemand, registerCity, getCity, floodGrid, alongEdge, DT, FS };
 }));
