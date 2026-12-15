@@ -276,8 +276,8 @@
       ['Open data', 'OpenStreetMap through the Overpass API, AWS Terrain Tiles, Nominatim place search'],
       ['Flood model', 'Connected bathtub on a 100 m grid: surge, river and rain; only water that can flow there'],
       ['Planner', 'Time-dependent routing on real streets, lives-first dispatch, power relay, energy ledger'],
-      ['Zero dependencies', 'Plain JavaScript and Canvas, no build step; one codebase builds cities in Node and the page'],
-      ['22 tests', 'People and energy conserved, nobody beats the physical limit, no planned bus ever trapped'],
+      ['Zero dependencies', 'Plain JavaScript and Canvas; a Web Worker runs 60 storms for any city you build'],
+      ['23 tests', 'People and energy conserved, nobody beats the physical limit, no planned bus ever trapped'],
     ];
     items.forEach(([h, b], i) => {
       const a = fadeIn(lt, 0.5 + i * (i < 3 ? 1.2 : 0) + (i >= 3 ? lineAt(sc, 1) - 2.4 + (i - 3) * 1.2 : 0), 0.5); if (!a) return;
@@ -306,7 +306,50 @@
     text('Built by Roshni with Claude Code (AI coding assistant) · Map data © OpenStreetMap contributors · Terrain: AWS Terrain Tiles', 640, 540, `500 18px ${BODY}`, C.mute, 'center');
     g.globalAlpha = 1;
   }
-  const DRAW = { title: sceneTitle, steps: sceneSteps, build: sceneBuild, map: sceneMap, duo: sceneDuo, any: sceneAny, storms: sceneStorms, tech: sceneTech, close: sceneClose };
+  // the plan as instructions: one driver's trip sheet, the text message to its first stop, the downloads
+  function scenePlan(sc, lt) {
+    const R = runs(sc.city, 'severe'), r = R.voltark, P0 = r.P;
+    const stopName = (st) => `Stop ${st.id + 1}${st.street ? `, near ${st.street}` : ''}`;
+    const bus = r.buses.find((b) => b.trips.length >= 3 && r.stops[b.trips[0].stop].street) || r.buses[0];
+    const ev = [];
+    for (const tr of bus.trips.slice(0, 4)) {
+      ev.push([tr.tPick, `Collect at ${stopName(r.stops[tr.stop])}`, `${tr.n} aboard`]);
+      if (tr.tDrop != null && tr.shelter >= 0) ev.push([tr.tDrop, `Drop at ${r.sites[tr.shelter].name.replace(/^Shelter ([A-Z]):.*$/, 'Shelter $1')}`, `${tr.n} sheltered`]);
+    }
+    for (const l of bus.log) if (l.kind === 'power') { ev.push([l.t, `Park and power ${r.sites[l.site].name.replace(/^Shelter ([A-Z]):.*$/, 'Shelter $1')}`, '']); break; }
+    ev.sort((a, b) => a[0] - b[0]);
+    title('A plan a depot can work from', `${CITY[sc.city].name} · VoltArk · every stop named after its real street`);
+    // trip sheet
+    rr(70, 160, 720, 470, 12); g.fillStyle = C.panel; g.fill();
+    text(`Trip sheet · Bus ${bus.id + 1}`, 92, 200, `700 28px ${HEAD}`, C.acc);
+    ev.slice(0, 9).forEach(([tt, a, n], i) => {
+      const al = fadeIn(lt, 0.4 + i * 0.35, 0.4); if (!al) return; g.globalAlpha = al;
+      const y = 244 + i * 42;
+      text(clockOf(P0, tt).replace('Day ', 'D'), 92, y, `600 18px ${BODY}`, C.ink);
+      const lab = wrap(a, 440, `500 18px ${BODY}`)[0];
+      text(lab + (lab.length < a.length ? '…' : ''), 230, y, `500 18px ${BODY}`, C.ink);
+      text(n, 770, y, `500 17px ${BODY}`, C.mute, 'right');
+      g.globalAlpha = 1;
+    });
+    // text message to the first stop
+    const first = bus.trips[0], st = r.stops[first.stop];
+    const a2 = fadeIn(lt, 1.6, 0.6);
+    g.globalAlpha = a2;
+    rr(820, 160, 390, 250, 14); g.fillStyle = '#0b1d20'; g.fill(); g.strokeStyle = C.line; g.lineWidth = 1.5; g.stroke();
+    text('Text message to the stop', 842, 196, `700 22px ${HEAD}`, C.ink);
+    para(`VoltArk alert for ${stopName(st)}: your evacuation bus comes at about ${clockOf(P0, first.tPick).slice(-5)}. Bring medicines, ID, water and a phone charger. Wheelchair users and older people board first.`, 842, 230, 350, `500 17px ${BODY}`, C.mute, 23);
+    g.globalAlpha = 1;
+    // downloads
+    const a3 = fadeIn(lt, lineAt(sc, 1) - 0.3, 0.6);
+    g.globalAlpha = a3;
+    ['Download bus schedule (CSV)', 'Download stop list (CSV)'].forEach((lab, i) => {
+      const y = 430 + i * 60; rr(820, y, 390, 48, 10); g.fillStyle = C.panel; g.fill(); g.strokeStyle = C.cool; g.lineWidth = 1.5; g.stroke();
+      text(lab, 1015, y + 31, `600 19px ${BODY}`, C.cool, 'center');
+    });
+    text(`${fmt(r.buses.reduce((a, b) => a + b.trips.length, 0))} trips · ${fmt(r.stops.length)} stops`, 1015, 572, `500 16px ${BODY}`, C.mute, 'center');
+    g.globalAlpha = 1;
+  }
+  const DRAW = { title: sceneTitle, steps: sceneSteps, build: sceneBuild, map: sceneMap, duo: sceneDuo, any: sceneAny, storms: sceneStorms, tech: sceneTech, close: sceneClose, plan: scenePlan };
 
   function caption(now) {
     let line = null;

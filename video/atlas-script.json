@@ -67,6 +67,15 @@
   ]
  },
  {
+  "id": "plan",
+  "kind": "plan",
+  "city": "puri",
+  "lines": [
+   "Every decision becomes an instruction: a trip sheet for each driver, and a text message for each stop, named after its real street.",
+   "The whole plan downloads as a bus schedule and a stop list that a depot can work from."
+  ]
+ },
+ {
   "id": "paradip",
   "kind": "duo",
   "city": "paradip",
@@ -101,8 +110,8 @@
   "id": "tech",
   "kind": "tech",
   "lines": [
-   "It's plain JavaScript with no dependencies. The map pipeline, the flood model, the router and the energy planner all run in the browser.",
-   "Twenty-two automated tests check that people and energy are conserved, and that no planned bus is ever trapped."
+   "It's plain JavaScript with no dependencies. The map pipeline, the flood model, the router and the energy planner all run in the browser, and a background worker runs sixty storms for any city you build.",
+   "Twenty-three automated tests check that people and energy are conserved, and that no planned bus is ever trapped."
   ]
  },
  {
