@@ -2,3 +2,7 @@ node_modules/
 *.log
 
 video/VoltArk-video.*
+.cache/
+.claude/
+video/VoltArk-Atlas-video.*
+LAUNCHHACKS-SUBMISSION.md
