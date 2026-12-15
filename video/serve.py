@@ -14,7 +14,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().__init__(*args, directory=ROOT, **kwargs)
 
     def do_PUT(self):
-        m = re.fullmatch(r'/video/(VoltArk(?:-Atlas)?-video\.(?:webm|mp4))', self.path)
+        m = re.fullmatch(r'/video/(VoltArk(?:-Atlas)?-video(?:-small)?\.(?:webm|mp4))', self.path)
         if not m:
             self.send_error(403)
             return

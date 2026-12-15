@@ -3,9 +3,11 @@
 (async function () {
   'use strict';
   const V = window.VoltArk, M = window.VoltArkMap, AT = window.VoltArkAtlas;
-  const W = 1280, H = 720, FPS = 30;
+  const W = 1280, H = 720;
   const cv = document.getElementById('c'); const g = cv.getContext('2d');
   const qs = new URLSearchParams(location.search);
+  // ?fps=15&vbps=220000&abps=48000&out=VoltArk-Atlas-video-small records a smaller copy (browser upload limits)
+  const FPS = Number(qs.get('fps')) || 30;
   const status = (s) => { document.getElementById('status').textContent = s; document.title = s; };
   const nf = new Intl.NumberFormat('en-GB');
   const fmt = (n) => nf.format(Math.round(n));
@@ -348,7 +350,7 @@
     stream.addTrack(dest.stream.getAudioTracks()[0]);
     const types = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
     const type = types.find((t) => MediaRecorder.isTypeSupported(t));
-    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 3500000, audioBitsPerSecond: 128000 });
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: Number(qs.get('vbps')) || 3500000, audioBitsPerSecond: Number(qs.get('abps')) || 128000 });
     const chunks = []; rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
     const done = new Promise((res) => { rec.onstop = res; });
     drawAt(0);
@@ -367,7 +369,7 @@
     const blob = new Blob(chunks, { type });
     const ext = type.startsWith('video/mp4') ? 'mp4' : 'webm';
     status(`uploading ${(blob.size / 1e6).toFixed(1)} MB`);
-    const resp = await fetch(`VoltArk-Atlas-video.${ext}`, { method: 'PUT', body: blob });
+    const resp = await fetch(`${qs.get('out') || 'VoltArk-Atlas-video'}.${ext}`, { method: 'PUT', body: blob });
     status(resp.ok ? `done ${ext} ${(blob.size / 1e6).toFixed(1)} MB ${TOTAL.toFixed(1)} s` : `upload failed ${resp.status}`);
   }
   document.getElementById('go').addEventListener('click', () => record().catch((e) => status('error ' + e.message)));
