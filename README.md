@@ -2,7 +2,7 @@
 
 **One electric bus fleet, two jobs: evacuate people without cars before a cyclone floods the city, then keep its shelters, clinics, water pumps and phone towers powered after the storm, without trading a single evacuee for power. Now on real coastal cities, built from open map data in your browser.**
 
-**Live demo:** _add the GitHub Pages link here_ · **Video:** _add the video link here_
+**Live demo:** https://roshnidbth.github.io/voltark-atlas/ (or straight to [Puri](https://roshnidbth.github.io/voltark-atlas/?city=puri)) · **Video:** _add the video link here_
 
 ![VoltArk Atlas running on Puri, Odisha: real streets from OpenStreetMap, the flood at landfall, closed roads, and shelters powered by parked buses](docs/img/atlas-puri.png)
 
