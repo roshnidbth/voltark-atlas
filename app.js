@@ -18,6 +18,7 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const dur = (h) => { const m = Math.round(h * 60), Hh = Math.floor(m / 60), Mi = m % 60; return Hh ? `${Hh} h ${String(Mi).padStart(2, '0')} min` : `${Mi} min`; };
   const inr = (v) => (v >= 1e7 ? `₹${(v / 1e7).toFixed(2)} crore` : v >= 1e5 ? `₹${(v / 1e5).toFixed(1)} lakh` : `₹${fmt(v)}`);
+  const stopName = (s) => `Stop ${s.id + 1}${s.street ? `, near ${s.street}` : ''}`;
 
   const FIELDS = [
     { k: 'buses', label: 'Electric buses in the fleet', min: 8, max: 48, step: 1, f: (v) => v, note: 'City buses taken off normal service for the evacuation.' },
@@ -115,9 +116,9 @@
   });
   async function ensureCity(id) {
     if (!id || V.getCity(id)) return;
-    if (!(window.VOLTARK_CITIES || {})[id]) await loadScript(`cities/${id}.js?v=8`);
+    if (!(window.VOLTARK_CITIES || {})[id]) await loadScript(`cities/${id}.js?v=9`);
     V.registerCity(AT.unpack(window.VOLTARK_CITIES[id]));
-    if (!(window.VOLTARK_ANALYSES || {})[id]) await loadScript(`cities/${id}-analysis.js?v=8`).catch(() => {});
+    if (!(window.VOLTARK_ANALYSES || {})[id]) await loadScript(`cities/${id}-analysis.js?v=9`).catch(() => {});
   }
   function renderCityBar() {
     const all = CITIES.concat(Object.keys(window.VOLTARK_CITIES || {}).filter((id) => !CITIES.some((c) => c.id === id)).map((id) => ({ id, short: window.VOLTARK_CITIES[id].short, name: window.VOLTARK_CITIES[id].name })));
@@ -147,23 +148,31 @@
       + `<span class="src">Streets, coastline, rivers and facilities © OpenStreetMap contributors${c.sources && c.sources.osm ? ` (data of ${esc(c.sources.osm.slice(0, 10))})` : ''}; ground height: ${esc((c.sources && c.sources.dem) || 'terrain tiles')}.</span>`;
   }
 
+  let computeJob = 0;
   function compute(done) {
     $('#busy').hidden = false;
     $('#busy').textContent = `Simulating the storm in ${cityObj() ? cityObj().short : 'the case-study city'} for three strategies…`;
     $('#runmsg').textContent = 'Running…';
+    const job = ++computeJob;
     setTimeout(() => {
       const t0 = performance.now();
       const pf = fullParams();
       runs = V.compare(pf);
-      front = V.frontier(pf, [...new Set([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, P.reserve])].sort((x, y) => x - y));
+      front = null;
       $('#busy').hidden = true;
-      $('#runmsg').textContent = `${3 + front.length} full storms simulated in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
       t = Math.min(t, H());
       $('#scrub').max = H();
       selBus = Math.min(selBus, runs.voltark.buses.length - 1);
       layout();
       renderAll();
       if (done) done();
+      // the reserve sweep is eight more full storms: show everything else first, then fill in its two charts
+      setTimeout(() => {
+        if (job !== computeJob) return;
+        front = V.frontier(pf, [...new Set([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, P.reserve])].sort((x, y) => x - y));
+        renderFrontier();
+        $('#runmsg').textContent = `${3 + front.length} full storms simulated in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
+      }, 60);
     }, 40);
   }
 
@@ -277,7 +286,7 @@
       if (s.type === 'shelter' && r.P.shelterPackKWh > 0 && strat === 'voltark') html += `<br>Own second-life pack: ${fmt(r.P.shelterPackKWh)} kWh`;
     } else if (best.kind === 'stop') {
       const s = best.s; const cut = w.cutA[s.node];
-      html = `<b>Stop ${s.id + 1}</b> · ${esc(AREA[s.area])}<br>${fmt(f.waiting[best.j])} of ${fmt(s.need)} people still to collect<br>${fmt(s.needV)} need help boarding`;
+      html = `<b>${esc(stopName(s))}</b><br>${esc(AREA[s.area])}<br>${fmt(f.waiting[best.j])} of ${fmt(s.need)} people still to collect<br>${fmt(s.needV)} need help boarding`;
       html += `<br>Street floods: ${isFinite(cut) ? clockStr(cut) : 'stays passable'}`;
     } else html = `<b>${esc(best.s.name)}</b><br>Grid chargers until the shutdown, then rooftop solar and a second-life battery bank${best.s.src === 'assumed' ? '<br>Assumed: no second bus station is mapped far enough away' : ''}`;
     tip.innerHTML = html; tip.hidden = false;
@@ -385,10 +394,43 @@
     $('#ganttkey').innerHTML = CATS.map(([, c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('') + '<span><i style="background:#ff6a55;height:4px"></i>Grid off (bottom line)</span><span><i style="background:rgba(255,106,85,.35)"></i>Gale: no driving</span>';
   }
   $('#gantt').addEventListener('click', (e) => { const r = e.target.closest('[data-b]'); if (r) { selBus = Number(r.dataset.b); renderGantt(); renderTrip(); dirty = true; } });
+
+  // ---------- the plan as files a depot can work from ----------
+  const csvCell = (v) => { const s = String(v == null ? '' : v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  function download(name, rows) {
+    const text = '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n'; // BOM so spreadsheets read street names right
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  const fileBase = () => `voltark-${cityId || 'case-study'}-${storm}-${strat}`;
+  $('#dlBuses').addEventListener('click', () => {
+    const r = run(); const W = r.W; const rows = [];
+    r.buses.forEach((b, j) => {
+      for (const [tt, action, people] of tripEvents(r, b)) rows.push([`Bus ${j + 1}`, tt, hm(tt), action, people]);
+      if (!b.trips.length && !b.log.length) rows.push([`Bus ${j + 1}`, 0, hm(0), `Stand by at ${W.depots[b.home].name}`, '']);
+    });
+    rows.sort((x, y) => (parseInt(x[0].slice(4), 10) - parseInt(y[0].slice(4), 10)) || x[1] - y[1]);
+    download(`${fileBase()}-bus-schedule.csv`, [['Bus', 'Time', 'Action', 'People']].concat(rows.map((x) => [x[0], x[2], x[3], x[4]])));
+  });
+  $('#dlStops').addEventListener('click', () => {
+    const r = run(); const W = r.W;
+    const first = new Map(), last = new Map(), took = new Map();
+    for (const b of r.buses) for (const tr of b.trips) {
+      if (!first.has(tr.stop) || tr.tPick < first.get(tr.stop)) first.set(tr.stop, tr.tPick);
+      if (!last.has(tr.stop) || tr.tPick > last.get(tr.stop)) last.set(tr.stop, tr.tPick);
+      took.set(tr.stop, (took.get(tr.stop) || 0) + tr.n);
+    }
+    const rows = r.stops.map((s) => [`Stop ${s.id + 1}`, s.street || '', AREA[s.area], s.need, s.needV,
+      first.has(s.id) ? hm(first.get(s.id)) : 'no bus', last.has(s.id) ? hm(last.get(s.id)) : '', took.get(s.id) || 0,
+      isFinite(W.cutF[s.node]) ? hm(W.cutF[s.node]) : 'stays passable']);
+    download(`${fileBase()}-stops.csv`, [['Stop', 'Near street', 'Area', 'People who need a bus', 'Of whom need help boarding', 'First bus', 'Last bus', 'People collected', 'Street floods (forecast)']].concat(rows));
+  });
   function tripEvents(r, b) {
     const W = r.W; const ev = [];
     for (const tr of b.trips) {
-      ev.push([tr.tPick, `Collect at Stop ${tr.stop + 1} (${AREA[r.stops[tr.stop].area].toLowerCase()})`, `${tr.n} aboard, ${tr.nv} need help`]);
+      ev.push([tr.tPick, `Collect at ${stopName(r.stops[tr.stop])} (${AREA[r.stops[tr.stop].area].toLowerCase()})`, `${tr.n} aboard, ${tr.nv} need help`]);
       if (tr.trapped) ev.push([tr.tLeave || tr.tPick + 0.01, 'Cut off by water: no route to any shelter', `${tr.n} trapped`]);
       else if (tr.tDrop != null && tr.shelter >= 0) ev.push([tr.tDrop, `Drop at ${r.sites[tr.shelter].name}`, `${tr.n} sheltered`]);
     }
@@ -404,7 +446,7 @@
     const r = run(); const b = r.buses[selBus]; if (!b) return;
     const ev = tripEvents(r, b);
     const first = b.trips[0];
-    const sms = first ? `VoltArk alert for Stop ${first.stop + 1}: an evacuation bus reaches you at about ${hm(first.tPick).slice(3)} on day ${V.clockOf(r.P, first.tPick).day}. Bring medicines, ID, water and phone charger. Wheelchair users and older people board first. Destination: ${first.shelter >= 0 ? r.sites[first.shelter].name : 'the nearest open shelter'}.` : '';
+    const sms = first ? `VoltArk alert for ${stopName(r.stops[first.stop])}: an evacuation bus reaches you at about ${hm(first.tPick).slice(3)} on day ${V.clockOf(r.P, first.tPick).day}. Bring medicines, ID, water and phone charger. Wheelchair users and older people board first. Destination: ${first.shelter >= 0 ? r.sites[first.shelter].name : 'the nearest open shelter'}.` : '';
     $('#trip').innerHTML = `<div class="tripside"><label for="busSel">Trip sheet for</label>
       <select id="busSel">${r.buses.map((x, i) => `<option value="${i}" ${i === selBus ? 'selected' : ''}>Bus ${i + 1}</option>`).join('')}</select>
       <p class="note">${LABEL[strat]} · ${b.trips.length} evacuation trips · ${fmt(b.km)} km driven</p>
@@ -466,6 +508,7 @@
   function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); const m = x / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; }
 
   function renderFrontier() {
+    if (!front) { for (const id of ['#fr1', '#fr2']) $(id).innerHTML = '<text x="20" y="40" class="lab">Running the reserve sweep…</text>'; return; }
     const ev = front.map((f) => f.evacuated);
     const lo = Math.floor(Math.min(...ev) / 500) * 500, hi = Math.ceil(front[0].needTotal / 500) * 500;
     const near = front.reduce((a, f) => (Math.abs(f.reserve - P.reserve) < Math.abs(a.reserve - P.reserve) ? f : a), front[0]);

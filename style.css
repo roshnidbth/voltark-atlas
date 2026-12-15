@@ -183,3 +183,5 @@ h1 span{color:var(--cool);font-weight:600}
 .blog li.err{color:var(--danger)}
 .blog li.ok{color:var(--accent)}
 .steps li:nth-child(6){border-top-color:var(--cool)}
+.exports{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.exports .note{font-size:13px}
