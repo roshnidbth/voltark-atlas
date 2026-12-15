@@ -505,6 +505,14 @@
       if (nearest(n, GS)) continue;
       points.push(n); const k = cellKey(n.x, n.y); (grid.get(k) || grid.set(k, []).get(k)).push(n);
     }
+    // most lanes have no name in OpenStreetMap: a stop takes the nearest named street within 500 m
+    const namedNodes = nodes.filter((n) => n.street);
+    const streetNear = (p) => {
+      if (p.street) return p.street;
+      let best = '', bd = 500;
+      for (const n of namedNodes) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n.street; } }
+      return best;
+    };
     const people = new Map(points.map((p) => [p.id, 0]));
     for (const n of zone) { const p = nearest(n, Infinity); if (p) people.set(p.id, people.get(p.id) + n.pop); }
     const stops = [];
@@ -512,7 +520,7 @@
       const need = Math.round(people.get(p.id) * P.needShare); if (need < 1) continue;
       const needV = Math.round(need * P.vulnerableShare * (0.8 + 0.4 * rng()));
       const area = p.dc < 900 ? 'coast' : city.hasRiver && p.dr < 650 ? 'river' : 'lowland';
-      stops.push({ id: stops.length, node: p.id, need, needV, area });
+      stops.push({ id: stops.length, node: p.id, need, needV, area, street: streetNear(p) });
     }
     // shelter places: 30% more than the people who need a bus, shared evenly (real capacities can replace this)
     const needAll = stops.reduce((a, s) => a + s.need, 0), nSh = sites.filter((s) => s.type === 'shelter').length;

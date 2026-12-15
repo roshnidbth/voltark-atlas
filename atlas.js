@@ -423,7 +423,7 @@ out center tags;`, opts);
       for (let k = 0; k < r.nodes.length; k++) {
         const x = r.pts[2 * k], y = r.pts[2 * k + 1];
         if (x === undefined) break;
-        if (inBox(x, y)) { if (!cur) cur = { ids: [], pts: [], rank: r.rank, bridge: r.bridge }; cur.ids.push(r.nodes[k]); cur.pts.push(x, y); }
+        if (inBox(x, y)) { if (!cur) cur = { ids: [], pts: [], rank: r.rank, bridge: r.bridge, name: r.name }; cur.ids.push(r.nodes[k]); cur.pts.push(x, y); }
         else if (cur) { if (cur.ids.length > 1) pieces.push(cur); cur = null; }
       }
       if (cur && cur.ids.length > 1) pieces.push(cur);
@@ -438,7 +438,7 @@ out center tags;`, opts);
           const pts = p.pts.slice(2 * s, 2 * k + 2);
           const u = p.ids[s], v = p.ids[k];
           if (u !== v) {
-            segs.push({ u, v, pts, len: polyLen(pts), rank: p.rank, bridge: p.bridge });
+            segs.push({ u, v, pts, len: polyLen(pts), rank: p.rank, bridge: p.bridge, name: p.name });
             jx.set(u, [pts[0], pts[1]]); jx.set(v, [pts[pts.length - 2], pts[pts.length - 1]]);
           }
           s = k;
@@ -496,7 +496,7 @@ out center tags;`, opts);
       sea: spec.sea || (coast.length ? 'Sea' : ''), blurb: spec.blurb || '', population, popNote,
       sources: { osm: osm.osmTime, osmStreets: osm.withMinor ? 'all streets' : 'main streets (box has too many minor streets)', dem: dem.source, sea: seaNote, cluster: Math.round(net.gm) },
       z: b64enc(zdm), cls: b64enc(cls),
-      nodes: b64enc(nodeXY), pop: b64enc(new Int32Array(pop)),
+      nodes: b64enc(nodeXY), pop: b64enc(new Int32Array(pop)), streets: net.streets, street: b64enc(net.street),
       edges: b64enc(edgeArr), edgePts: packLines(edgeLines),
       pois: keep,
       draw: { roads: packLines(roadLines, roadRank), rivers: packLines(riverLines, riverW), water: packLines(waterRings, waterKind), coast: packLines(coastLines) },
@@ -516,6 +516,15 @@ out center tags;`, opts);
       if (cur === undefined || score > (deg.get(cur) || 0) * 10 + (best.get(cur) || 0)) rep.set(k, id);
     }
     const cl = (id) => { const [x, y] = jx.get(id); return rep.get(key(x, y)); };
+    // each node is named after the biggest named street that meets it (for trip sheets and text messages)
+    const named = new Map();
+    for (const s of segs) {
+      if (!s.name) continue;
+      for (const c of [cl(s.u), cl(s.v)]) {
+        const cur = named.get(c);
+        if (!cur || s.rank > cur.rank || (s.rank === cur.rank && s.len > cur.len)) named.set(c, { rank: s.rank, len: s.len, name: s.name });
+      }
+    }
     const pair = new Map();
     const speed = (rank) => (rank >= ARTERIAL ? 32 : 20);
     for (const s of segs) {
@@ -552,7 +561,14 @@ out center tags;`, opts);
       edges.push({ a, b, pts: e.pts, rank: e.rank, bridge: e.bridge });
       weight[a] += e.w / 2; weight[b] += e.w / 2;
     }
-    return { nodes, edges, weight: Array.from(weight), gm };
+    const streets = [], sIndex = new Map(), street = new Int16Array(ids.length).fill(-1);
+    ids.forEach((id, i) => {
+      const n = named.get(id); if (!n) return;
+      const nm = n.name.slice(0, 60);
+      if (!sIndex.has(nm) && streets.length < 32000) { sIndex.set(nm, streets.length); streets.push(nm); }
+      if (sIndex.has(nm)) street[i] = sIndex.get(nm);
+    });
+    return { nodes, edges, weight: Array.from(weight), gm, streets, street };
   }
 
   function gridIndex(nodes, size) {
@@ -638,10 +654,11 @@ out center tags;`, opts);
       return i0;
     };
     const xy = b64dec(d.nodes, Int32Array), pop = b64dec(d.pop, Int32Array);
+    const sIdx = d.street ? b64dec(d.street, Int16Array) : null;
     const nodes = [];
     for (let i = 0; i < xy.length / 2; i++) {
       const x = xy[2 * i], y = xy[2 * i + 1], c = nearestLand(cellAt(x, y));
-      nodes.push({ id: i, x, y, cell: c, z: G.z[c], dc: G.dc[c], dr: G.dr[c], base: G.zr[c] + 1.9, low: G.low[c], side: 0, pop: pop[i] });
+      nodes.push({ id: i, x, y, cell: c, z: G.z[c], dc: G.dc[c], dr: G.dr[c], base: G.zr[c] + 1.9, low: G.low[c], side: 0, pop: pop[i], street: sIdx && sIdx[i] >= 0 ? d.streets[sIdx[i]] : '' });
     }
     const ea = b64dec(d.edges, Int32Array), el = unpackLines(d.edgePts);
     const edges = [], adj = nodes.map(() => []);
