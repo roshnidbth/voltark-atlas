@@ -188,3 +188,11 @@ h1 span{color:var(--cool);font-weight:600}
 .fig.progress{grid-column:1/-1}
 .fig.progress .bar{display:block;height:10px;border-radius:5px;background:#0b1d20;overflow:hidden}
 .fig.progress .bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+/* small screens: keep the map's clock and badges from covering each other and the map */
+@media (max-width: 600px){
+  .clock{left:6px;top:6px;padding:5px 8px}
+  .clock b{font-size:17px}
+  .clock span{font-size:12px}
+  .badges{top:auto;bottom:6px;right:6px;left:6px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+  .badge{font-size:11px;padding:2px 8px}
+}
