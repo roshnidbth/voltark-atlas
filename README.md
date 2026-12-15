@@ -1,63 +1,84 @@
-# VoltArk
+# VoltArk Atlas
 
-**One electric bus fleet, two jobs: evacuate people without cars before a cyclone floods the city, then keep its shelters, clinics, water pumps and phone towers powered after the storm, without trading a single evacuee for power.**
+**One electric bus fleet, two jobs: evacuate people without cars before a cyclone floods the city, then keep its shelters, clinics, water pumps and phone towers powered after the storm, without trading a single evacuee for power. Now on real coastal cities, built from open map data in your browser.**
 
-Entry to the 2027 WFEO Hackathon on Sustainable Transport Engineering. It answers Challenge 4, Resilient Urban and Territorial Transport Systems (SDG 11), and also serves SDG 7, SDG 3 and SDG 9.
+**Live demo:** _add the GitHub Pages link here_ · **Video:** _add the video link here_
 
-## The idea
+![VoltArk Atlas running on Puri, Odisha: real streets from OpenStreetMap, the flood at landfall, closed roads, and shelters powered by parked buses](docs/img/atlas-puri.png)
 
-VoltArk treats a city's electric bus fleet, and the batteries it retires, as one energy system with two jobs:
+## The problem
 
-1. **Flood clock.** The flood forecast becomes a closing time for every road: the moment the water passes 30 cm, the deepest a bus can safely drive through. Trips use only roads that stay open for the whole trip plus a 45-minute margin. Every 15 minutes, tide and river gauges are compared with the forecast. If the water runs high, every route is re-checked on a worse flood clock.
-2. **Evacuate, lives first.** Buses go first to the stops whose streets flood first. Wheelchair users and older people board first, using the ramps of low-floor buses. Evacuation may spend every kilowatt-hour it needs, and every trip ends before gale-force winds stop all driving.
-3. **Bridge the gale night.** The buses reach the gale almost empty. Each shelter therefore keeps one retired bus battery (150 kWh) that is full when the grid goes off. It carries the night when no bus can move.
-4. **Relay.** When the wind drops, the buses become energy couriers. They recharge at the depots from rooftop solar and second-life banks, then park at whichever site is darkest. They export power through a bidirectional unit (ISO 15118-20), serving essential loads first.
+When a cyclone heads for a coastal city, two things go wrong at once. People without cars have to be moved before the water rises, on roads that close one by one as it does. Then, after landfall, the power stays off for days, at the very shelters, clinics and water pumps those people depend on.
+
+Cities are buying electric buses by the thousand. Each one carries 150 to 350 kWh: enough to evacuate a neighbourhood, or to run a shelter's lights, medical fridge and phone charging for a day. VoltArk plans both jobs for the same fleet, and lives always come first.
+
+## What VoltArk does
+
+1. **Flood clock.** The flood forecast becomes a closing time for every road: the moment water passes 30 cm, the deepest a bus can safely drive through. Trips use only roads that stay open for the whole trip plus a 45-minute margin, and tide and river gauges correct the clock every 15 minutes.
+2. **Evacuate, lives first.** Buses go first to the stops whose streets flood first, board wheelchair users and older people first, and may use every kilowatt-hour they need. Every trip ends before gale-force winds stop all driving.
+3. **Bridge the gale night.** Each shelter keeps one retired bus battery (150 kWh), full when the grid goes off, for the night when no bus can move.
+4. **Relay.** When the wind drops, buses recharge at the depots from rooftop solar and second-life battery banks, then park at whichever site is darkest and export power, essential loads first.
+
+## What is new in VoltArk Atlas: real cities
+
+The first version of VoltArk ran on one synthetic city. **VoltArk Atlas builds a real coastal city from open data and runs the same planner on it:**
+
+- **Streets, coastline, rivers, lakes and facilities** come from OpenStreetMap through the Overpass API: hospitals and clinics, schools and colleges that can serve as shelters, named cyclone shelters, water works and towers, telecom masts and bus stations.
+- **Ground height** comes from public terrain tiles (AWS Terrain Tiles, mostly SRTM), averaged onto a 100 m grid.
+- **The street network** is split at junctions, merged into nodes about 110 to 170 m apart so the planner stays fast, and given each street's real shape, so buses drive along the real roads.
+- **A connected-bathtub flood model** runs on the 100 m grid. The surge spreads inland from the sea and the river rises from its channel, and water only reaches ground it can flow to, so dunes and embankments hold it back. Only water above the normal level counts, and rain ponds only at the bottom of real hollows.
+- **Gaps in the map are filled honestly.** Where too few shelters, depots or sites are mapped, the planner adds sites marked "assumed" (on dry ground, near the people who need them), and the page and tooltips say which is which.
+- **Any coastal city, live.** Type a place name and the page builds it in about a minute, entirely in the browser: the same code that builds the preset cities.
+
+Three cities ship with the prototype, all in Odisha, on the Bay of Bengal:
+
+- **Puri:** a temple town and fishing settlements on an open sandy coast, near where Cyclone Fani made landfall in May 2019.
+- **Paradip:** a port town on the low Mahanadi delta, near where the 1999 Odisha super cyclone made landfall.
+- **Gopalpur:** a beach and port town with fishing villages, near where Cyclone Phailin made landfall in October 2013. It was first built live in the page, with the **+ Any coastal city** button, then saved as a preset.
 
 ## Results
 
-The case study is a synthetic coastal city of 766,698 residents. It has 24 buses of 250 kWh each and a 72-hour blackout.
+Each city was run through the same 60 storms (Latin hypercube: landfall 16 to 28 h after the order, surge 2.5 to 5.2 m, river rise 1.5 to 3.5 m, rain, forecast error, how fast people get ready, blackouts of 48 to 120 h). Same 24 buses, default settings. Regenerate with `node tools/analyze.js --city puri`.
 
-| | Business as usual | Flood clock only | VoltArk |
-|---|---|---|---|
-| People who need a bus who are evacuated | 91.8% | 98.8% | 98.8% |
-| People left behind (physical limit: 123) | 2,244 | 331 | 331 |
-| Coastal settlements left behind | 13.8% | 1.7% | 1.7% |
-| Buses trapped by water | 1 (68 people aboard) | 0 | 0 |
-| Bus-hours driven in gale-force wind | 2.6 | 0.3 | 0 |
-| Essential load powered during the blackout | 0% | 0% | 78% (71% on the gale night) |
+| | Synthetic case study | Puri | Paradip | Gopalpur |
+|---|---|---|---|---|
+| Residents | 766,698 | 200,500 | 68,585 | 72,245 |
+| Junctions and street links | 216 and 364 | 1,064 and 1,756 | 568 and 810 | 249 and 318 |
+| Storms in which business as usual traps a bus | 52 of 60 (213 buses, 10,873 people aboard) | 4 of 60 (18 people aboard) | 23 of 60 (69 buses, 134 people aboard) | 15 of 60 (16 buses, 23 people aboard) |
+| Storms in which VoltArk traps a bus | **0** | **0** | **0** | **0** |
+| Storms with buses driving in gale-force wind: business as usual, VoltArk | 54 and **0** | 60 and **0** | 19 and **0** | 52 and **0** |
+| Median share evacuated: business as usual, VoltArk | 87.9% and 97.4% | 98.5% and 98.5% | 96.7% and 96.7% | 98.6% and 98.6% |
+| Median essential load powered in the blackout: business as usual, VoltArk | 0% and **77%** | 0% and **69%** | 0% and **76%** | 0% and **100%** |
 
-The model was also run on **60 storms** sampled by Latin hypercube:
+What the real cities taught us:
 
-- No VoltArk bus was trapped, and none drove in the gale. Business as usual trapped 213 buses with 10,873 people aboard, across 52 storms.
-- The median share of people evacuated was 97.4% with VoltArk and 87.9% with business as usual.
-- VoltArk powered a median 77% of essential load.
+- **On real terrain the flood clock is mostly a safety tool.** Puri sits on a dune ridge, and in our data most of Paradip's and Gopalpur's streets sit back from the ground that floods, so business as usual evacuates about as many people as VoltArk. But it does so by sending buses down streets that are about to flood and by driving into the gale. Business as usual traps buses with people aboard in 4 of Puri's storms, 23 of Paradip's and 15 of Gopalpur's, and drives in the gale in every one of Puri's 60. VoltArk never does either, in any city.
+- **Safety has a small price, and we report it.** VoltArk evacuated more people than business as usual in 13 of Puri's storms and the same number in 22; in the other 25 it evacuated fewer, at most 39 fewer out of about 9,300. In Paradip it was the same in 38 storms, better in 2 and worse in 20, at most 51 fewer out of about 1,100. In Gopalpur it was the same in 26 and worse in 34, at most 22 fewer out of about 2,000. The gap has two causes: VoltArk will not send a bus down a street the forecast closes within its safety margin, and its many short, urgent pickups drain batteries sooner on a large real city. With 350 kWh batteries instead of 250, the gap on Puri's case storm closes to one person.
+- **The power story holds everywhere.** With no new vehicles, the same fleet keeps 69 to 77% of essential load powered through the blackout in the bigger cities, and all of it in small Gopalpur, where business as usual powers nothing.
 
-A hard 30% battery reserve would raise power to 89%, but it would leave 177 more people in the flood zone. That is why the default is lives first.
+![Paradip at landfall: business as usual has parked every bus at its depot, and no shelter, clinic or pump has power](docs/img/atlas-paradip-usual.png)
 
 ## Run it
 
-Open `index.html` in any modern browser. Nothing needs to be installed.
-
-To serve it locally instead, run this and then open http://127.0.0.1:8765:
+Open `index.html` in any modern browser; nothing needs to be installed. Or serve the folder and open http://127.0.0.1:8765:
 
 ```
 python -m http.server 8765
 ```
 
-- **Choose what to watch.** Pick a strategy, then press **Play** or drag the time slider. Hover over stops and sites for details. Space plays and pauses, and the arrow keys step through time.
-- **Your city.** Choose one of four storms and change eleven parameters, then press **Re-run the storm**.
-- **Panels.** The page also shows 60 storms, who is left behind, the fleet schedule with trip sheets and stop text messages, the energy ledger, the reserve trade-off, design levers, the electrical design and the costs.
-- **Tour.** **Play the 3-minute tour** gives a captioned walkthrough with optional voice.
-- **Links to a moment.** `#at-<minutes>-<strategy>` opens a given moment, for example `#at-1050-usual`.
+- **Pick a city** at the top: the synthetic case study, Puri, Paradip or Gopalpur. `?city=puri` in the address opens a city directly.
+- **Any coastal city:** press **+ Any coastal city**, type a place (for example "Kakinada, India") and pick it from the list. The page downloads the streets, coastline, rivers, facilities and terrain, builds the city and runs the storm. Building needs an internet connection; the Overpass servers are sometimes busy, and the page retries on its own.
+- **Play the storm** and switch between the three strategies; hover over stops and sites for details.
+- **Storm and settings:** choose one of four storms, change the fleet, the battery, solar, the reserve and, for real cities, the ground height correction, then press **Re-run the storm**.
+- **Play the 3-minute tour** gives a captioned walkthrough with optional voice.
 
-To regenerate the analysis and the written submission:
+To rebuild a preset city from the latest OpenStreetMap data, or to redo the analysis (Node 20 or later, no packages):
 
 ```
-node tools/analyze.js
-node docs/build-report.js
+node tools/build-city.js puri --refresh
+node tools/analyze.js --city puri
+node tools/preview.js puri .cache/puri.png --depth 22 --storm severe
 ```
-
-Then print `docs/submission.html` to PDF.
 
 ## Tests
 
@@ -65,42 +86,62 @@ Then print `docs/submission.html` to PDF.
 npm test
 ```
 
-There are 17 tests, using Node's built-in runner with no dependencies. They check:
+22 tests, using Node's built-in runner with no dependencies. On the synthetic city they check that people are conserved, every kWh is accounted for, nobody beats the physical limit, no VoltArk bus is trapped or drives in the gale in any storm, gauges catch a bad forecast and runs are reproducible. For VoltArk Atlas they check that:
 
-- people are conserved;
-- every kWh in the batteries and shelter packs is accounted for;
-- nobody beats the physical limit;
-- no VoltArk bus is trapped or drives in the gale in any storm preset;
-- VoltArk evacuates exactly as many people as the flood clock alone;
-- gauges catch a bad forecast;
-- shelter packs light the gale night without costing an evacuee;
-- runs are reproducible.
+- bus routes, stops and gazebos are never mistaken for depots or shelters;
+- multipolygon pieces join into closed rings;
+- the sea lands on the water side of the coastline and the street network is connected;
+- water only reaches ground it can flow to (a dune ridge keeps the low ground behind it dry);
+- on real Puri, people are conserved, energy balances, nobody beats the physical limit, and the planned strategies trap no bus.
 
-## Files
+## How it is built
+
+```mermaid
+flowchart LR
+  O[OpenStreetMap<br>Overpass API] --> B[atlas.js<br>raster, street network, facilities]
+  T[AWS Terrain Tiles<br>PNG heights] --> B
+  B --> C[cities/*.js<br>compact city]
+  C --> E[engine.js<br>flood clock, dispatch, power relay]
+  E --> M[mapdraw.js and app.js<br>map, panels, tour]
+  E --> A[tools/analyze.js<br>60 storms per city]
+```
 
 | File | What it is |
 |---|---|
-| `engine.js` | The model: city, flood, flood clock and gauges, time-dependent routing, dispatch, power planner, shelter packs, solar relay, energy ledger, storms and costs. It is about 1,100 lines with no dependencies. |
-| `mapdraw.js` | The map renderer, shared by the prototype and the video renderer. |
-| `app.js`, `index.html`, `style.css`, `sld.svg` | The interactive prototype. |
-| `tools/analyze.js` | Runs the 60-storm ensemble, the fleet-size curve, the sensitivities and the storm presets, and writes `analysis.json` and `analysis-data.js`. |
-| `test/engine.test.js` | Automated tests. |
-| `docs/build-report.js`, `docs/submission.template.html` | Generate the written submission from the model, so its numbers always match the prototype. |
-| `docs/VoltArk-written-submission.pdf` | The written submission: technical design, electrical design, prototype, results, feasibility study. |
-| `docs/video-script.md` | The video script and how the narrated video is made. |
-| `video/` | The automatic video renderer and its narration. |
+| `atlas.js` | The open-data pipeline: Overpass queries with retries across mirrors, terrain tiles, the 100 m raster (sea from the coastline, rivers, lakes), distance transforms, the street graph and its clustering, facilities, population and the compact format. Runs in the browser and in Node. |
+| `engine.js` | The model: flood (synthetic and connected bathtub), flood clock and gauges, time-dependent routing, dispatch, the power planner, shelter packs, the solar relay, the energy ledger, storms and costs. |
+| `mapdraw.js` | The map renderer for both kinds of city, shared with the video renderer. |
+| `app.js`, `index.html`, `style.css` | The interactive page, including the live city builder. |
+| `cities/` | The preset cities (`puri.js`, `paradip.js`, `gopalpur.js`) and their 60-storm analyses. |
+| `tools/build-city.js`, `tools/analyze.js`, `tools/preview.js`, `tools/png.js`, `tools/remux-mp4.js` | Build a city, analyse it, render a quick PNG of it; a small PNG decoder and encoder for Node; turn the recorded video into an indexed MP4 that every player can seek. |
+| `test/` | Automated tests. |
+| `video/atlas.html`, `video/atlas.js`, `video/atlas-script.json` | The video renderer: every frame is drawn by the model, with narration (Windows text-to-speech) and burned-in captions. `bash video/run-atlas.sh` records it with headless Chrome. |
+| `docs/VoltArk-written-submission.pdf` | The engineering report from the first version: technical and electrical design, feasibility and costs. |
+
+Everything is plain JavaScript with no dependencies and no build step. The only outside code the page loads is the Barlow font.
+
+## Data and licences
+
+- Streets, coastline, rivers, lakes, facilities and populations: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License (ODbL). The files in `cities/` are derived from OpenStreetMap and are under the ODbL too.
+- Ground height: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), built by Mapzen from SRTM and other public sources (see their [attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)). Open-Meteo's elevation API is the fallback.
+- Place search: [Nominatim](https://nominatim.org/), one request per search.
+- Populations: Puri 200,500 (Census 2011, from the OpenStreetMap node for Puri); Paradip 68,585 (Census 2011, Paradip municipality); Gopalpur 72,245 (the sum of the OpenStreetMap place populations in its box). Inside each box they are spread over the junctions in proportion to residential street length.
 
 ## Assumptions and limits
 
-- The city, its population and the storms are synthetic. They are built to resemble a low-lying city on the Bay of Bengal, so the results show how the method behaves; they are not forecasts for a real place.
-- Flooding comes from a screening-level model of storm surge, river rise and rain ponding over a terrain surface. In deployment, VoltArk reads depth grids from a hydraulic model or the official forecast, together with live gauges.
-- Speeds, boarding times, readiness of evacuees, site loads, second-life capacity and costs are stated assumptions. They can be changed in `engine.js`, and the main ones can also be changed in the page.
-- Each run is deterministic.
+- The storms are scenarios, not forecasts or replays of Fani, Phailin or the 1999 super cyclone.
+- The flood is a screening-level model, not a hydraulic one. Ground heights come from radar (SRTM), which reads tree tops and roofs, so real floods are probably larger; the **ground height correction** setting lets you test that. In deployment VoltArk would read depth grids from a hydraulic model or the official forecast.
+- Streets are merged into nodes 110 to 170 m apart. One-way streets, traffic signals and bridge clearances are ignored.
+- Where OpenStreetMap has too few shelters, depots or sites, VoltArk adds assumed ones and says so. Shelter places are set to 130% of the people who need a bus, shared evenly; real capacities can replace this. Telecom masts are rarely mapped in Indian cities, so they often drop out.
+- Population is spread by street length, not counted house by house. In both cities, 10% of the people in the evacuation zone are assumed to need a bus.
+- Speeds, boarding times, readiness, site loads, second-life capacity and costs are stated assumptions in `engine.js`. Every run is deterministic, so every number here can be reproduced.
 
-## Use of AI
+## Built at LaunchHacks V, with AI help
 
-As the hackathon rules allow, the team used an AI assistant (Claude, by Anthropic) to help write the simulator code and draft the written submission. Every number and figure comes from this open-source model and can be reproduced.
+VoltArk was built between 14 and 15 December 2026, inside the LaunchHacks V window (11 to 15 December), solo by Roshni. The synthetic-city engine came first, on 14 December; VoltArk Atlas (the real cities, the live builder and their tests) followed on 14 and 15 December. The commit history shows each step.
+
+**Use of AI:** as LaunchHacks V allows, I used an AI coding assistant, Claude Code (by Anthropic), and I cite it here and in the Devpost description. Claude Code wrote the code and most of this README from my direction, and checked the model against the data. Every number above comes from running the code in this repository.
 
 ## License
 
-MIT
+Code: MIT, see [LICENSE](LICENSE). Data in `cities/`: ODbL, © OpenStreetMap contributors.
