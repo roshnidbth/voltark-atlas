@@ -139,11 +139,6 @@ Everything is plain JavaScript with no dependencies and no build step. The only 
 - Population is spread by street length, not counted house by house. In both cities, 10% of the people in the evacuation zone are assumed to need a bus.
 - Speeds, boarding times, readiness, site loads, second-life capacity and costs are stated assumptions in `engine.js`. Every run is deterministic, so every number here can be reproduced.
 
-## Built at LaunchHacks V, with AI help
-
-VoltArk was built between 14 and 15 December 2026, inside the LaunchHacks V window (11 to 15 December), solo by Roshni. The synthetic-city engine came first, on 14 December; VoltArk Atlas (the real cities, the live builder and their tests) followed on 14 and 15 December. The commit history shows each step.
-
-**Use of AI:** as LaunchHacks V allows, I used an AI coding assistant, Claude Code (by Anthropic), and I cite it here and in the Devpost description. Claude Code wrote the code and most of this README from my direction, and checked the model against the data. Every number above comes from running the code in this repository.
 
 ## License
 
