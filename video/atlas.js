@@ -15,8 +15,8 @@
   const HEAD = '"Barlow Semi Condensed", "Arial Narrow", sans-serif', BODY = 'Barlow, system-ui, sans-serif';
   const C = { bg: '#0c2124', panel: '#14353a', line: '#24494e', ink: '#eaf3f1', mute: '#a7c0bd', acc: '#ffe14d', bad: '#ff6a55', usual: '#9aa9a7', clock: '#7fb3ff', volt: '#ffe14d', water: '#3d9be9', cool: '#7fd3ff' };
 
-  const script = await (await fetch('atlas-script.json')).json();
-  const durs = await (await fetch('atlas-narration/durations.json')).json();
+  const script = await (await fetch('atlas-script.json', { cache: 'no-store' })).json(); // never a stale script
+  const durs = await (await fetch('atlas-narration/durations.json', { cache: 'no-store' })).json();
   try { await document.fonts.load(`700 40px ${HEAD}`); await document.fonts.load(`500 20px ${BODY}`); await document.fonts.ready; } catch (e) { /* fallback fonts */ }
 
   const CITY = {};
@@ -388,7 +388,7 @@
     try { await ac.resume(); } catch (e) { /* ignore */ }
     const dest = ac.createMediaStreamDestination();
     const bufs = {};
-    for (const sc of scenes) for (const l of sc.lines) { const ab = await (await fetch(`atlas-narration/${l.id}.wav`)).arrayBuffer(); bufs[l.id] = await ac.decodeAudioData(ab); }
+    for (const sc of scenes) for (const l of sc.lines) { const ab = await (await fetch(`atlas-narration/${l.id}.wav`, { cache: 'no-store' })).arrayBuffer(); bufs[l.id] = await ac.decodeAudioData(ab); }
     const stream = cv.captureStream(FPS);
     stream.addTrack(dest.stream.getAudioTracks()[0]);
     const types = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
