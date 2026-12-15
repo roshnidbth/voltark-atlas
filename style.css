@@ -185,3 +185,6 @@ h1 span{color:var(--cool);font-weight:600}
 .steps li:nth-child(6){border-top-color:var(--cool)}
 .exports{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
 .exports .note{font-size:13px}
+.fig.progress{grid-column:1/-1}
+.fig.progress .bar{display:block;height:10px;border-radius:5px;background:#0b1d20;overflow:hidden}
+.fig.progress .bar i{display:block;height:100%;background:var(--accent);transition:width .3s}

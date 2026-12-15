@@ -93,6 +93,18 @@ test('atlas: water only reaches ground it can flow to: the dune ridge keeps low 
   }
 });
 
+test('atlas: the shared 60-storm analysis (Node and the page worker) runs to completion on a built city', () => {
+  const Core = require('../analysis-core.js');
+  const { osm, dem } = fixture();
+  V.registerCity(Atlas.unpack(Atlas.build({ id: 'testpur', name: 'Testpur', bbox: BBOX }, osm, dem)));
+  let last = null;
+  const a = Core.analyze(V, 'testpur', (p) => { last = p; });
+  assert.strictEqual(last.done, last.total, 'progress reaches the total');
+  assert.strictEqual(a.ensemble.length, 60);
+  assert.strictEqual(a.summary.voltark.stormsWithTrapped, 0, 'VoltArk traps no bus in any of the 60 storms');
+  assert.strictEqual(a.levers[0].base, true);
+});
+
 const PURI = path.join(__dirname, '..', 'cities', 'puri.js');
 test('real city (Puri): people are conserved, energy balances, and the planned strategies trap no bus', { skip: !fs.existsSync(PURI) }, () => {
   V.registerCity(Atlas.unpack(require(PURI)));

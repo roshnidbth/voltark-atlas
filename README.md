@@ -28,7 +28,8 @@ The first version of VoltArk ran on one synthetic city. **VoltArk Atlas builds a
 - **The street network** is split at junctions, merged into nodes about 110 to 170 m apart so the planner stays fast, and given each street's real shape, so buses drive along the real roads.
 - **A connected-bathtub flood model** runs on the 100 m grid. The surge spreads inland from the sea and the river rises from its channel, and water only reaches ground it can flow to, so dunes and embankments hold it back. Only water above the normal level counts, and rain ponds only at the bottom of real hollows.
 - **Gaps in the map are filled honestly.** Where too few shelters, depots or sites are mapped, the planner adds sites marked "assumed" (on dry ground, near the people who need them), and the page and tooltips say which is which.
-- **Any coastal city, live.** Type a place name and the page builds it in about a minute, entirely in the browser: the same code that builds the preset cities.
+- **Any coastal city, live.** Type a place name and the page builds it in about a minute, entirely in the browser: the same code that builds the preset cities. Its 60-storm analysis (about 240 full storms) then runs in a background Web Worker, and the panels fill in when it finishes (about a minute for a town).
+- **A plan a depot can use.** Every stop is named after its nearest real street ("Stop 36, near Bhubaneswar Puri Highway"), and the bus schedule and the stop list download as CSV files.
 
 Three cities ship with the prototype, all in Odisha, on the Bay of Bengal:
 
@@ -86,13 +87,14 @@ node tools/preview.js puri .cache/puri.png --depth 22 --storm severe
 npm test
 ```
 
-22 tests, using Node's built-in runner with no dependencies. On the synthetic city they check that people are conserved, every kWh is accounted for, nobody beats the physical limit, no VoltArk bus is trapped or drives in the gale in any storm, gauges catch a bad forecast and runs are reproducible. For VoltArk Atlas they check that:
+23 tests, using Node's built-in runner with no dependencies. On the synthetic city they check that people are conserved, every kWh is accounted for, nobody beats the physical limit, no VoltArk bus is trapped or drives in the gale in any storm, gauges catch a bad forecast and runs are reproducible. For VoltArk Atlas they check that:
 
 - bus routes, stops and gazebos are never mistaken for depots or shelters;
 - multipolygon pieces join into closed rings;
 - the sea lands on the water side of the coastline and the street network is connected;
 - water only reaches ground it can flow to (a dune ridge keeps the low ground behind it dry);
-- on real Puri, people are conserved, energy balances, nobody beats the physical limit, and the planned strategies trap no bus.
+- on real Puri, people are conserved, energy balances, nobody beats the physical limit, and the planned strategies trap no bus;
+- the shared 60-storm analysis runs to completion on a built city.
 
 ## How it is built
 
@@ -110,6 +112,7 @@ flowchart LR
 |---|---|
 | `atlas.js` | The open-data pipeline: Overpass queries with retries across mirrors, terrain tiles, the 100 m raster (sea from the coastline, rivers, lakes), distance transforms, the street graph and its clustering, facilities, population and the compact format. Runs in the browser and in Node. |
 | `engine.js` | The model: flood (synthetic and connected bathtub), flood clock and gauges, time-dependent routing, dispatch, the power planner, shelter packs, the solar relay, the energy ledger, storms and costs. |
+| `analysis-core.js`, `analysis-worker.js` | The 60-storm, fleet, sensitivity and lever analysis, shared by `tools/analyze.js` and a Web Worker that runs it in the page for cities built live. |
 | `mapdraw.js` | The map renderer for both kinds of city, shared with the video renderer. |
 | `app.js`, `index.html`, `style.css` | The interactive page, including the live city builder. |
 | `cities/` | The preset cities (`puri.js`, `paradip.js`, `gopalpur.js`) and their 60-storm analyses. |

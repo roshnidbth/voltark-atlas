@@ -116,9 +116,9 @@
   });
   async function ensureCity(id) {
     if (!id || V.getCity(id)) return;
-    if (!(window.VOLTARK_CITIES || {})[id]) await loadScript(`cities/${id}.js?v=9`);
+    if (!(window.VOLTARK_CITIES || {})[id]) await loadScript(`cities/${id}.js?v=10`);
     V.registerCity(AT.unpack(window.VOLTARK_CITIES[id]));
-    if (!(window.VOLTARK_ANALYSES || {})[id]) await loadScript(`cities/${id}-analysis.js?v=9`).catch(() => {});
+    if (!(window.VOLTARK_ANALYSES || {})[id]) await loadScript(`cities/${id}-analysis.js?v=10`).catch(() => {});
   }
   function renderCityBar() {
     const all = CITIES.concat(Object.keys(window.VOLTARK_CITIES || {}).filter((id) => !CITIES.some((c) => c.id === id)).map((id) => ({ id, short: window.VOLTARK_CITIES[id].short, name: window.VOLTARK_CITIES[id].name })));
@@ -129,6 +129,7 @@
     $('#busy').hidden = false; $('#busy').textContent = 'Loading the city…';
     try { await ensureCity(id); } catch (err) { $('#busy').hidden = true; $('#cityinfo').textContent = `Could not load that city: ${err.message}`; return; }
     cityId = id; A = analysisFor(id);
+    if (!A && id) analyseInBackground(id);
     save(); renderCityBar(); syncCityFields();
     try { const u = new URL(location.href); if (id && AT.PRESETS[id]) u.searchParams.set('city', id); else u.searchParams.delete('city'); history.replaceState(null, '', u); } catch (e) { /* ignore */ }
     compute(done);
@@ -318,7 +319,17 @@
 
   // ---------- 60 storms ----------
   function renderRobust() {
+    const job = analysing.get(cityId);
+    if (!A && job) {
+      // a city built live: its 60 storms are running in a worker
+      $('#robust').hidden = false;
+      $('#robustnote').textContent = `Running 60 storms for ${cityObj() ? cityObj().name : 'this city'} in the background, so the page stays usable: ${Math.round(100 * job.done / Math.max(1, job.total))}% done (${job.step}). About 240 full storms; this panel and the design levers fill in when they finish.`;
+      $('#robustfigs').innerHTML = `<div class="fig progress"><span class="bar"><i style="width:${(100 * job.done / Math.max(1, job.total)).toFixed(1)}%"></i></span></div>`;
+      $('#ens1').innerHTML = ''; $('#ens2').innerHTML = '';
+      return;
+    }
     if (!A) { $('#robust').hidden = true; return; }
+    $('#robust').hidden = false;
     const S = A.summary;
     $('#robustnote').textContent = `${cityObj() ? cityObj().name : 'The case-study city'}, 60 storms sampled by Latin hypercube: landfall 16–28 h after the order, surge 2.5–5.2 m, river rise 1.5–3.5 m, rain ponding 0.4–1.0 m, flood 10% better to 35% worse than forecast, half of people ready after 4–8 h, blackout 48–120 h, 8–12% of residents needing a bus. Same 24 buses, default settings. (This panel does not change with the settings below.)`;
     const VU = S.voltarkVsUsual;
@@ -553,6 +564,7 @@
   // ---------- design levers ----------
   function renderLevers() {
     if (!A) { $('#levers').hidden = true; return; }
+    $('#levers').hidden = false;
     chart($('#fleetcurve'), {
       x: [8, 40], y: [0.4, 1], xt: [8, 16, 24, 32, 40], xf: (x) => `${x} buses`, yt: [0.4, 0.6, 0.8, 1], yf: (v) => pct(v),
       series: [
@@ -712,6 +724,29 @@
     else if (m[3]) { const el = document.getElementById(m[3]); if (el) el.scrollIntoView(); }
   }
   addEventListener('hashchange', fromHash);
+
+  // ---------- 60-storm analysis for cities built live, in a worker ----------
+  const analysing = new Map(); // city id -> { done, total, step }
+  function analyseInBackground(id) {
+    const data = (window.VOLTARK_CITIES || {})[id];
+    if (!data || analysing.has(id) || analysisFor(id) || typeof Worker === 'undefined') return;
+    let worker;
+    try { worker = new Worker('analysis-worker.js?v=10'); } catch (e) { return; } // e.g. opened from file://
+    analysing.set(id, { done: 0, total: 1, step: 'starting' });
+    const finish = () => { analysing.delete(id); worker.terminate(); };
+    worker.onmessage = (e) => {
+      const m = e.data;
+      if (m.type === 'progress') { analysing.set(id, m); if (cityId === id) renderRobust(); return; }
+      if (m.type === 'done') {
+        (window.VOLTARK_ANALYSES = window.VOLTARK_ANALYSES || {})[id] = m.analysis; finish();
+        if (cityId === id) { A = m.analysis; renderFigs(); renderRobust(); renderLevers(); }
+        return;
+      }
+      finish(); if (cityId === id) renderRobust();
+    };
+    worker.onerror = () => { finish(); if (cityId === id) renderRobust(); };
+    worker.postMessage({ id, data });
+  }
 
   // ---------- build any coastal city, live, from open data ----------
   $('#buildBtn').addEventListener('click', () => {
