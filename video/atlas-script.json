@@ -1,0 +1,116 @@
+[
+ {
+  "id": "title",
+  "kind": "title",
+  "lines": [
+   "When a cyclone heads for a coastal city, two things go wrong at once.",
+   "People without cars must be moved before the water rises. Then the power stays off for days, at the very shelters where they wait.",
+   "VoltArk Atlas gives a city's electric buses both jobs, and plans them on the real city."
+  ]
+ },
+ {
+  "id": "idea",
+  "kind": "steps",
+  "lines": [
+   "It turns the flood forecast into a closing time for every road, and checks every trip against it.",
+   "Buses evacuate first, using every kilowatt-hour they need, and park before the gale.",
+   "A retired bus battery at each shelter carries the night. Then the buses become energy couriers, recharging from depot solar and powering whichever site is darkest."
+  ]
+ },
+ {
+  "id": "build",
+  "kind": "build",
+  "city": "puri",
+  "lines": [
+   "Pick a city. VoltArk Atlas downloads its streets, coastline, rivers and facilities from OpenStreetMap, and its ground height from public terrain tiles.",
+   "It builds a street network of about a thousand junctions, and a hundred-metre flood grid where water only reaches ground it can flow to.",
+   "Hospitals, schools, water towers and bus stations come from the map. Where the map has gaps, sites are marked as assumed."
+  ]
+ },
+ {
+  "id": "puriusual",
+  "kind": "map",
+  "city": "puri",
+  "storm": "severe",
+  "strat": "usual",
+  "t0": 11,
+  "t1": 19.5,
+  "lines": [
+   "This is Puri in Odisha, near where Cyclone Fani came ashore in 2019. About nine thousand people here need a bus.",
+   "Business as usual sends buses to the nearest crowd and avoids only the water drivers can see. Its buses are still on the road when the gale arrives."
+  ]
+ },
+ {
+  "id": "purivolt",
+  "kind": "map",
+  "city": "puri",
+  "storm": "severe",
+  "strat": "voltark",
+  "t0": 4,
+  "t1": 18,
+  "lines": [
+   "VoltArk serves first the streets that flood first, checks every route against the flood clock, and boards older and disabled people first.",
+   "It gets about ninety-nine percent out, as many as business as usual, and every bus is parked before the wind."
+  ]
+ },
+ {
+  "id": "puripower",
+  "kind": "map",
+  "city": "puri",
+  "storm": "severe",
+  "strat": "voltark",
+  "t0": 26,
+  "t1": 80,
+  "lines": [
+   "When the wind drops, the buses recharge from depot solar and second-life batteries, and park at whichever site is darkest.",
+   "Through a seventy-two hour blackout they keep about two thirds of the essential load running: lights, medical fridges, phone charging and water. Business as usual powers nothing."
+  ]
+ },
+ {
+  "id": "paradip",
+  "kind": "duo",
+  "city": "paradip",
+  "storm": "fast",
+  "t0": 8.5,
+  "t1": 12.1,
+  "lines": [
+   "Paradip sits on the low Mahanadi delta, where the 1999 super cyclone struck.",
+   "In a fast storm, business as usual drives into streets as they flood, and seven buses are cut off with people aboard.",
+   "VoltArk, on the same storm, traps none. It evacuates twelve fewer people here, and we report that too."
+  ]
+ },
+ {
+  "id": "any",
+  "kind": "any",
+  "city": "gopalpur",
+  "lines": [
+   "And it works for any coastal city. Type a name: here, Gopalpur, where Cyclone Phailin made landfall in 2013.",
+   "About a minute later, the same plan runs on its real streets, all inside the browser."
+  ]
+ },
+ {
+  "id": "storms",
+  "kind": "storms",
+  "lines": [
+   "We ran every city through sixty storms.",
+   "Business as usual trapped buses in twenty-three of Paradip's storms and drove into the gale in every one of Puri's. VoltArk never did either, in any city.",
+   "In some storms its caution costs up to a few dozen evacuees. That trade is shown, not hidden."
+  ]
+ },
+ {
+  "id": "tech",
+  "kind": "tech",
+  "lines": [
+   "It's plain JavaScript with no dependencies. The map pipeline, the flood model, the router and the energy planner all run in the browser.",
+   "Twenty-two automated tests check that people and energy are conserved, and that no planned bus is ever trapped."
+  ]
+ },
+ {
+  "id": "close",
+  "kind": "close",
+  "lines": [
+   "No new vehicles: just a socket at every shelter, and the fleet's own retired batteries.",
+   "VoltArk Atlas. Evacuate first, then energize."
+  ]
+ }
+]

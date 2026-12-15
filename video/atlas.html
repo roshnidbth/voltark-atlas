@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VoltArk Atlas video renderer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+  body{margin:0;background:#06110f;color:#eaf3f1;font:14px Barlow,system-ui,sans-serif}
+  canvas{display:block;width:1280px;height:720px}
+  #bar{padding:8px 12px;display:flex;gap:12px;align-items:center}
+  button{font:inherit;padding:6px 14px}
+</style>
+</head>
+<body>
+<canvas id="c" width="1280" height="720"></canvas>
+<div id="bar"><button id="go" type="button">Record the video</button><span id="status">loading</span></div>
+<script src="../atlas.js"></script>
+<script src="../engine.js"></script>
+<script src="../mapdraw.js"></script>
+<script src="../cities/puri.js"></script>
+<script src="../cities/paradip.js"></script>
+<script src="../cities/gopalpur.js"></script>
+<script src="../cities/puri-analysis.js"></script>
+<script src="../cities/paradip-analysis.js"></script>
+<script src="../cities/gopalpur-analysis.js"></script>
+<script src="../analysis-data.js"></script>
+<script src="atlas.js"></script>
+</body>
+</html>
