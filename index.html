@@ -3,27 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VoltArk</title>
-<meta name="claude:search" content="VoltArk is an interactive cyclone and flood simulator for a coastal city in which one electric bus fleet first evacuates people without cars, racing a forecast flood clock, then parks at shelters and critical sites to power them from its batteries and depot solar. You play the storm hour by hour on a map, compare three dispatch strategies, inspect each bus's schedule and trip sheet, the energy flow, who is left behind, results across 60 storms, and the electrical design. Dark night-storm map with blue flood water, red closed roads and glowing powered shelters.">
+<title>VoltArk Atlas</title>
+<meta name="claude:search" content="VoltArk Atlas is an interactive cyclone and flood simulator that builds real coastal cities (Puri, Paradip, or any city typed in) from OpenStreetMap and terrain data, in which one electric bus fleet first evacuates people without cars, racing a forecast flood clock, then parks at shelters and critical sites to power them from its batteries and depot solar. You play the storm hour by hour on a map, compare three dispatch strategies, inspect each bus's schedule and trip sheet, the energy flow, who is left behind, results across 60 storms, and the electrical design. Dark night-storm map with blue flood water, red closed roads and glowing powered shelters.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <header class="band" id="top">
   <div class="wrap head">
     <div class="brand">
-      <h1>VoltArk</h1>
-      <p class="lede">One electric bus fleet, two jobs: evacuate people without cars before the flood, then keep shelters, clinics, water pumps and phone towers powered after the storm, without trading a single evacuee for power.</p>
+      <h1>VoltArk <span>Atlas</span></h1>
+      <p class="lede">One electric bus fleet, two jobs: evacuate people without cars before the flood, then keep shelters, clinics, water pumps and phone towers powered after the storm, without trading a single evacuee for power. Now on real coastal cities, built from open map data in your browser.</p>
     </div>
     <div class="headbtns">
       <button id="tourBtn" class="primary" type="button">Play the 3-minute tour</button>
       <label class="check"><input id="voice" type="checkbox"> Narrate with voice</label>
     </div>
   </div>
+  <div class="wrap citybar">
+    <span class="cblabel" id="cblabel">City</span>
+    <div class="seg cityseg" id="cityseg" role="radiogroup" aria-labelledby="cblabel"></div>
+    <button id="buildBtn" type="button" aria-expanded="false" aria-controls="builder">+ Any coastal city</button>
+  </div>
+  <section class="wrap builder" id="builder" hidden aria-labelledby="bhead">
+    <h2 id="bhead">Build any coastal city from open data</h2>
+    <p class="note">Type a coastal town or city. VoltArk Atlas downloads its streets, coastline, rivers and facilities from OpenStreetMap and its ground height from public terrain tiles, builds the street network and plans the storm. It takes about a minute, and runs entirely in your browser.</p>
+    <form id="bform" class="bform"><input id="bq" type="search" placeholder="For example: Kakinada, India" aria-label="Place name" autocomplete="off"><button class="primary" type="submit">Find</button></form>
+    <div id="bresults" class="bresults"></div>
+    <ol id="blog" class="blog" aria-live="polite"></ol>
+  </section>
+  <p class="wrap cityinfo" id="cityinfo" aria-live="polite"></p>
   <div class="wrap figs" id="figs" aria-live="polite"></div>
   <nav class="wrap scroll navrow" aria-label="Sections">
-    <a href="#stage">Map</a><a href="#compare">Three plans</a><a href="#robust">60 storms</a><a href="#equity">Who is left behind</a><a href="#schedule">Fleet schedule</a><a href="#energy">Energy</a><a href="#frontier">Reserve</a><a href="#levers">Design levers</a><a href="#how">How it works</a><a href="#electrical">Electrical design</a><a href="#city">Your city</a><a href="#cost">Cost</a><a href="#limits">Limits</a>
+    <a href="#stage">Map</a><a href="#compare">Three plans</a><a href="#robust">60 storms</a><a href="#equity">Who is left behind</a><a href="#schedule">Fleet schedule</a><a href="#energy">Energy</a><a href="#frontier">Reserve</a><a href="#levers">Design levers</a><a href="#how">How it works</a><a href="#electrical">Electrical design</a><a href="#city">Storm and settings</a><a href="#cost">Cost</a><a href="#limits">Limits</a>
   </nav>
 </header>
 
@@ -101,7 +114,7 @@
 
   <section class="wrap sec" id="frontier">
     <h2>A hard battery reserve buys more power only by leaving people behind, so VoltArk's default holds back nothing</h2>
-    <p class="note">Each point is a full run with a hard reserve that evacuation trips may not touch. The ring marks the reserve chosen in "Your city" below (0 by default: lives first).</p>
+    <p class="note">Each point is a full run with a hard reserve that evacuation trips may not touch. The ring marks the reserve chosen in "Storm and settings" below (0 by default: lives first).</p>
     <div class="duo">
       <figure><figcaption>People evacuated</figcaption><svg id="fr1" class="chart" role="img" aria-label="People evacuated against hard reserve"></svg></figure>
       <figure><figcaption>Essential load powered</figcaption><svg id="fr2" class="chart" role="img" aria-label="Essential load powered against hard reserve"></svg></figure>
@@ -126,6 +139,7 @@
         <li><h3>Evacuate, lives first</h3><p>Buses go first to the stops whose clock runs out first, board wheelchair users and older people first using the low-floor ramps, and may use every kilowatt-hour they need. Trips end 18 minutes before the gale.</p></li>
         <li><h3>Bridge the gale</h3><p>Each shelter keeps one retired bus battery (150 kWh), full when the grid goes off. It carries the gale night, when buses have spent their charge on evacuation and nothing may drive.</p></li>
         <li><h3>Relay</h3><p>When the wind drops, buses recharge at the depots from rooftop solar and second-life banks, then park at whichever site is darkest and export power through a bidirectional unit. Essential loads first; fans only from surplus.</p></li>
+        <li><h3>Any real city</h3><p>VoltArk Atlas downloads a city's streets, coastline, rivers, lakes and facilities from OpenStreetMap and its ground height from public terrain tiles, then builds the street network and a 100 m flood grid. Water only reaches ground it can flow to, so dunes and embankments hold it back. Gaps in the map are filled with sites marked "assumed".</p></li>
       </ol>
     </div>
   </section>
@@ -139,7 +153,7 @@
   </section>
 
   <section class="wrap sec" id="city">
-    <h2>Your city: pick a storm, change the fleet and the policy, then re-run</h2>
+    <h2>Storm and settings: pick a storm, change the fleet and the policy, then re-run</h2>
     <div class="storms" id="storms" role="radiogroup" aria-label="Storm"></div>
     <form id="form" class="form"></form>
     <div class="formbtns">
@@ -161,7 +175,7 @@
   <section class="wrap sec" id="limits">
     <h2>What this model is, and is not</h2>
     <ul class="limits">
-      <li>The city, its 766,698 residents and the storms are synthetic, built to resemble a low-lying coastal city on the Bay of Bengal. Results show how the method behaves, not forecasts for a real place.</li>
+      <li id="limit-city">The city, its 766,698 residents and the storms are synthetic, built to resemble a low-lying coastal city on the Bay of Bengal. Results show how the method behaves, not forecasts for a real place.</li>
       <li>Flooding is a screening-level model (storm surge, river rise and rain ponding over a terrain surface). In deployment VoltArk reads depth grids from a hydraulic model or the official forecast, and live gauge readings.</li>
       <li>Forecast error is modelled as a uniform scaling of the flood, which gauges reveal quickly; real errors are messier, which is why the safety margin stays.</li>
       <li>Speeds, boarding times, readiness of evacuees, loads and costs are stated assumptions you can change. Every run is deterministic, so every number on this page can be reproduced.</li>
@@ -171,12 +185,13 @@
 </main>
 
 <footer class="band foot">
-  <div class="wrap">VoltArk, an entry to the 2027 WFEO Hackathon on Sustainable Transport Engineering (Challenge 4: Resilient Urban and Territorial Transport Systems). Open source, runs entirely in the browser.</div>
+  <div class="wrap">VoltArk Atlas. Open source, runs entirely in the browser. Real cities: map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL); ground height from AWS Terrain Tiles (SRTM and other public sources).</div>
 </footer>
 
-<script src="engine.js?v=7"></script>
-<script src="mapdraw.js?v=7"></script>
-<script src="analysis-data.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="atlas.js?v=8"></script>
+<script src="engine.js?v=8"></script>
+<script src="mapdraw.js?v=8"></script>
+<script src="analysis-data.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

@@ -1,7 +1,9 @@
 {
   const V = window.VoltArk;
   const M = window.VoltArkMap;
-  const A = window.VOLTARK_ANALYSIS || null;
+  const AT = window.VoltArkAtlas;
+  const analysisFor = (id) => (id ? ((window.VOLTARK_ANALYSES || {})[id] || null) : (window.VOLTARK_ANALYSIS || null));
+  let A = analysisFor('');
   const ST = V.ST;
   const $ = (s) => document.querySelector(s);
   const KS = ['usual', 'clock', 'voltark'];
@@ -29,22 +31,32 @@
     { k: 'safetyMargin', label: 'Flood-clock safety margin', min: 0, max: 2, step: 0.25, f: (v) => Math.round(v * 60) + ' min', note: 'How long before its forecast closure a road is dropped from plans.' },
     { k: 'needShare', label: 'Zone residents who need a bus', min: 0.05, max: 0.12, step: 0.01, f: (v) => pct(v), note: 'No car, no lift, or unable to walk to a shelter.' },
     { k: 'reserve', label: 'Hard battery reserve', min: 0, max: 0.7, step: 0.05, f: (v) => (v ? pct(v) : 'none (lives first)'), note: 'Energy evacuation trips may not touch. Buys power, costs evacuees.' },
+    { k: 'groundCorrection', label: 'Ground height correction', min: -4, max: 2, step: 0.5, f: (v) => (v > 0 ? '+' : '') + v.toFixed(1) + ' m', note: 'Real cities only. Radar heights read tree tops and roofs, so true ground is often lower: try −2 m.', atlas: true },
   ];
   const BASE = Object.fromEntries(FIELDS.map((x) => [x.k, V.DEFAULTS[x.k]]));
   let P = Object.assign({}, BASE);
   let storm = 'severe';
+  let cityId = '';
   try {
     const s = JSON.parse(localStorage.getItem(STORE) || 'null');
     if (s && s.P) for (const x of FIELDS) if (typeof s.P[x.k] === 'number') P[x.k] = s.P[x.k];
     if (s && V.STORMS[s.storm]) storm = s.storm;
+    if (s && typeof s.city === 'string' && (s.city === '' || (AT && AT.PRESETS[s.city]))) cityId = s.city;
   } catch (e) { /* storage unavailable */ }
+  // ?city=puri opens a preset city (shareable links, report figures)
+  const qsCity = new URLSearchParams(location.search).get('city');
+  if (qsCity !== null && (qsCity === '' || (AT && AT.PRESETS[qsCity]))) cityId = qsCity;
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ P, storm, city: cityId })); } catch (e) { /* ignore */ } };
 
   let runs = null, front = null, strat = 'voltark', t = 0, playing = false, last = 0, tour = null, view = null, staticCv = null, dirty = true, selBus = 0, srHour = -1;
   const run = () => runs[strat];
   const H = () => runs.voltark.P.horizon;
   const isCase = () => storm === 'severe' && FIELDS.every((x) => P[x.k] === BASE[x.k]);
+  const cityObj = () => (cityId ? V.getCity(cityId) : null);
+  const cityName = () => (cityObj() ? cityObj().short : 'This simulated city');
   const fullParams = () => {
-    const p = Object.assign({}, V.STORMS[storm].p, P);
+    const p = Object.assign({}, V.STORMS[storm].p, P, { city: cityId });
+    if (!cityId) p.groundCorrection = 0;
     const gf = p.gridFail != null ? p.gridFail : V.DEFAULTS.gridFail;
     p.horizon = Math.max(96, Math.ceil((gf + p.outageHours + 2) / 12) * 12);
     return p;
@@ -73,15 +85,16 @@
     $('#runmsg').textContent = 'Storm chosen: press Re-run the storm.';
   });
   const form = $('#form');
-  form.innerHTML = FIELDS.map((x) => `<div class="field"><label for="f-${x.k}">${x.label}<output id="o-${x.k}"></output></label>
+  form.innerHTML = FIELDS.map((x) => `<div class="field"${x.atlas ? ' data-atlas' : ''}><label for="f-${x.k}">${x.label}<output id="o-${x.k}"></output></label>
     <input id="f-${x.k}" type="range" min="${x.min}" max="${x.max}" step="${x.step}" value="${P[x.k]}"><small>${x.note}</small></div>`).join('');
   const syncOut = () => { for (const x of FIELDS) $('#o-' + x.k).textContent = x.f(Number($('#f-' + x.k).value)); };
+  const syncCityFields = () => { for (const el of form.querySelectorAll('[data-atlas]')) el.hidden = !cityId; };
   form.addEventListener('input', syncOut);
   form.addEventListener('submit', (e) => e.preventDefault());
-  syncOut();
+  syncOut(); syncCityFields();
   $('#run').addEventListener('click', () => {
     for (const x of FIELDS) P[x.k] = Number($('#f-' + x.k).value);
-    try { localStorage.setItem(STORE, JSON.stringify({ P, storm })); } catch (e) { /* ignore */ }
+    save();
     compute();
   });
   $('#reset').addEventListener('click', () => {
@@ -89,12 +102,54 @@
     for (const x of FIELDS) $('#f-' + x.k).value = P[x.k];
     for (const x of $('#storms').querySelectorAll('button')) x.setAttribute('aria-checked', String(x.dataset.k === storm));
     syncOut();
-    try { localStorage.removeItem(STORE); } catch (e) { /* ignore */ }
+    save();
     compute();
   });
 
+  // ---------- cities ----------
+  const CITIES = [{ id: '', short: 'Case study', name: 'Synthetic case study' }]
+    .concat(AT ? Object.values(AT.PRESETS).map((c) => ({ id: c.id, short: c.short, name: c.name })) : []);
+  const loadScript = (src) => new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src));
+    document.head.appendChild(s);
+  });
+  async function ensureCity(id) {
+    if (!id || V.getCity(id)) return;
+    if (!(window.VOLTARK_CITIES || {})[id]) await loadScript(`cities/${id}.js?v=8`);
+    V.registerCity(AT.unpack(window.VOLTARK_CITIES[id]));
+    if (!(window.VOLTARK_ANALYSES || {})[id]) await loadScript(`cities/${id}-analysis.js?v=8`).catch(() => {});
+  }
+  function renderCityBar() {
+    const all = CITIES.concat(Object.keys(window.VOLTARK_CITIES || {}).filter((id) => !CITIES.some((c) => c.id === id)).map((id) => ({ id, short: window.VOLTARK_CITIES[id].short, name: window.VOLTARK_CITIES[id].name })));
+    $('#cityseg').innerHTML = all.map((c) => `<button type="button" role="radio" data-c="${esc(c.id)}" aria-checked="${c.id === cityId}" title="${esc(c.name)}">${esc(c.short)}</button>`).join('');
+  }
+  $('#cityseg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.c !== cityId) setCity(b.dataset.c); });
+  async function setCity(id, done) {
+    $('#busy').hidden = false; $('#busy').textContent = 'Loading the city…';
+    try { await ensureCity(id); } catch (err) { $('#busy').hidden = true; $('#cityinfo').textContent = `Could not load that city: ${err.message}`; return; }
+    cityId = id; A = analysisFor(id);
+    save(); renderCityBar(); syncCityFields();
+    try { const u = new URL(location.href); if (id && AT.PRESETS[id]) u.searchParams.set('city', id); else u.searchParams.delete('city'); history.replaceState(null, '', u); } catch (e) { /* ignore */ }
+    compute(done);
+  }
+  function renderCityInfo() {
+    const c = cityObj(), w = runs.voltark.W;
+    if (!c) {
+      $('#cityinfo').innerHTML = `<b>Synthetic case study.</b> ${fmt(w.city.nodes.reduce((a, n) => a + n.pop, 0))} residents on a ${w.city.nodes.length}-junction street grid, built to resemble a low-lying city on the Bay of Bengal. Pick a real city above to run the same plan on real streets.`;
+      return;
+    }
+    const by = (type, src) => w.sites.filter((s) => s.type === type && (!src || s.src === src)).length;
+    const mapped = (type) => { const m = by(type, 'osm'), a = by(type, 'assumed'); return m + a === 0 ? 'none mapped' : a ? `${m} mapped, ${a} assumed` : `${m} mapped`; };
+    const dep = w.depots.filter((d) => d.src === 'osm').length;
+    $('#cityinfo').innerHTML = `<b>${esc(c.name)}.</b> ${esc(c.blurb)} ${fmt(c.population)} residents (${esc(c.popNote)}). `
+      + `${fmt(c.nodes.length)} junctions and ${fmt(c.edges.length)} street links; ${fmt(runs.voltark.kpi.needTotal)} people in the evacuation zone need a bus. `
+      + `Shelters: ${mapped('shelter')}. Health: ${mapped('health')}. Water: ${mapped('water')}. Telecom: ${mapped('telecom')}. Depots: ${dep} mapped${dep < 2 ? `, ${2 - dep} assumed` : ''}. `
+      + `<span class="src">Streets, coastline, rivers and facilities © OpenStreetMap contributors${c.sources && c.sources.osm ? ` (data of ${esc(c.sources.osm.slice(0, 10))})` : ''}; ground height: ${esc((c.sources && c.sources.dem) || 'terrain tiles')}.</span>`;
+  }
+
   function compute(done) {
     $('#busy').hidden = false;
+    $('#busy').textContent = `Simulating the storm in ${cityObj() ? cityObj().short : 'the case-study city'} for three strategies…`;
     $('#runmsg').textContent = 'Running…';
     setTimeout(() => {
       const t0 = performance.now();
@@ -113,15 +168,25 @@
   }
 
   // ---------- headline ----------
+  const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
+  // VoltArk against business as usual, said honestly whichever way it goes
+  function versus(v, u) {
+    const d = v.evacuated - u.evacuated;
+    const risk = u.busesStranded ? `Business as usual traps ${plural(u.busesStranded, 'bus', 'buses')} with ${plural(u.trapped, 'person', 'people')} aboard` : u.stormBusH > 0.05 ? `Business as usual drives ${u.stormBusH.toFixed(1)} bus-hours in the gale` : '';
+    if (Math.abs(d) <= Math.max(2, 0.005 * v.needTotal)) return { big: 'Same', line: `evacuation as business as usual (${d >= 0 ? '+' : '−'}${plural(Math.abs(d), 'person', 'people')}), with no bus in floodwater or gale`, sub: risk || `${fmt(v.leftBehind)} left behind; at least ${fmt(v.limit)} could not be reached by any safe plan`, d };
+    if (d > 0) return { big: `+${fmt(d)}`, line: 'more people reach shelters than with business as usual', sub: `${fmt(v.leftBehind)} left behind; at least ${fmt(v.limit)} could not be reached by any safe plan`, d };
+    return { big: `−${fmt(-d)}`, line: 'fewer people reach shelters than business as usual, which sends buses down streets about to flood', sub: risk || 'VoltArk keeps every bus out of water and wind', d };
+  }
   function renderFigs() {
     const u = runs.usual.kpi, v = runs.voltark.kpi;
+    const vs = versus(v, u);
     const figs = [
       [pct(v.evacuated / v.needTotal, 1), 'of people who need a bus are evacuated', `Business as usual: ${pct(u.evacuated / u.needTotal, 1)}`],
-      [`+${fmt(v.evacuated - u.evacuated)}`, 'more people reach shelters than with business as usual', `${fmt(v.leftBehind)} left behind; at least ${fmt(v.limit)} could not be reached by any safe plan`],
+      [vs.big, vs.line, vs.sub],
       [pct(v.essCoverage), `of essential load powered through the ${runs.voltark.P.outageHours} h blackout`, 'without trading a single evacuee for power'],
     ];
-    if (A && isCase()) figs.push(['0 of 60', 'simulated storms in which a VoltArk bus is trapped by water', `Business as usual: ${A.summary.usual.stormsWithTrapped} storms, ${fmt(A.summary.usual.busesTrapped)} buses trapped`]);
-    else figs.push([String(v.busesStranded), 'buses trapped by water', `Business as usual: ${u.busesStranded}, with ${fmt(u.trapped)} people aboard`]);
+    if (A && isCase()) figs.push([`${A.summary.voltark.stormsWithTrapped} of 60`, 'simulated storms in which a VoltArk bus is trapped by water', `Business as usual: ${plural(A.summary.usual.stormsWithTrapped, 'storm', 'storms')}, ${plural(A.summary.usual.busesTrapped, 'bus', 'buses')} trapped`]);
+    else figs.push([String(v.busesStranded), 'buses trapped by water', `Business as usual: ${u.busesStranded}${u.busesStranded ? `, with ${plural(u.trapped, 'person', 'people')} aboard` : ''}`]);
     figs.push([fmt(v.dieselL), 'litres of diesel not trucked in', `${(v.co2Kg / 1000).toFixed(1)} t of CO₂ avoided`]);
     $('#figs').innerHTML = figs.map(([b, s, m]) => `<div class="fig"><b>${b}</b><span>${s}</span><small>${m}</small></div>`).join('');
   }
@@ -205,6 +270,7 @@
     if (best.kind === 'site') {
       const s = best.s; const T = V.SITE_TYPES[s.type];
       html = `<b>${esc(s.name)}</b><br>${esc(T.label)}`;
+      if (s.src) html += s.src === 'osm' ? ' · mapped in OpenStreetMap' : ' · assumed (none mapped here)';
       if (s.type === 'shelter') html += `<br>${fmt(f.occ[best.j])} of ${fmt(s.cap)} places taken`;
       if (s.essDem > 0) html += `<br>Essential energy supplied over the outage: ${pct(s.essSrv / s.essDem)}`;
       if (s.backupH) html += `<br>Own backup: ${s.backupH} h`;
@@ -213,7 +279,7 @@
       const s = best.s; const cut = w.cutA[s.node];
       html = `<b>Stop ${s.id + 1}</b> · ${esc(AREA[s.area])}<br>${fmt(f.waiting[best.j])} of ${fmt(s.need)} people still to collect<br>${fmt(s.needV)} need help boarding`;
       html += `<br>Street floods: ${isFinite(cut) ? clockStr(cut) : 'stays passable'}`;
-    } else html = `<b>${esc(best.s.name)}</b><br>Grid chargers until the shutdown, then rooftop solar and a second-life battery bank`;
+    } else html = `<b>${esc(best.s.name)}</b><br>Grid chargers until the shutdown, then rooftop solar and a second-life battery bank${best.s.src === 'assumed' ? '<br>Assumed: no second bus station is mapped far enough away' : ''}`;
     tip.innerHTML = html; tip.hidden = false;
     tip.style.left = Math.min(mx + 14, rc.width - 250) + 'px'; tip.style.top = Math.min(my + 14, rc.height - 110) + 'px';
   });
@@ -245,11 +311,14 @@
   function renderRobust() {
     if (!A) { $('#robust').hidden = true; return; }
     const S = A.summary;
-    $('#robustnote').textContent = `60 storms sampled by Latin hypercube around the case study: landfall 16–28 h after the order, surge 2.5–5.2 m, river rise 1.5–3.5 m, rain ponding 0.4–1.0 m, flood 10% better to 35% worse than forecast, half of people ready after 4–8 h, blackout 48–120 h, 8–12% of residents needing a bus. Same city, same 24 buses, default settings. (This panel does not change with "Your city".)`;
+    $('#robustnote').textContent = `${cityObj() ? cityObj().name : 'The case-study city'}, 60 storms sampled by Latin hypercube: landfall 16–28 h after the order, surge 2.5–5.2 m, river rise 1.5–3.5 m, rain ponding 0.4–1.0 m, flood 10% better to 35% worse than forecast, half of people ready after 4–8 h, blackout 48–120 h, 8–12% of residents needing a bus. Same 24 buses, default settings. (This panel does not change with the settings below.)`;
+    const VU = S.voltarkVsUsual;
+    const worse = VU.stormsWorse != null ? VU.stormsWorse : 60 - VU.stormsBetter - (VU.stormsEqual || 0);
+    const med = Math.round(VU.morePeopleMedian);
     const items = [
-      ['0', 'storms in which a VoltArk bus is trapped by water', `Business as usual: ${S.usual.stormsWithTrapped} storms, ${fmt(S.usual.busesTrapped)} buses, ${fmt(S.usual.peopleTrapped)} people aboard`],
+      [String(S.voltark.stormsWithTrapped), 'storms in which a VoltArk bus is trapped by water', `Business as usual: ${plural(S.usual.stormsWithTrapped, 'storm', 'storms')}, ${plural(S.usual.busesTrapped, 'bus', 'buses')}, ${plural(S.usual.peopleTrapped, 'person', 'people')} aboard`],
       [String(S.voltark.stormsWithGaleDriving), 'storms with VoltArk buses driving in gale-force wind', `Business as usual: ${S.usual.stormsWithGaleDriving}; flood clock only: ${S.clock.stormsWithGaleDriving}, as its buses head back to depots`],
-      [`+${fmt(S.voltarkVsUsual.morePeopleMedian)}`, 'more people evacuated than business as usual in the median storm', `More in ${S.voltarkVsUsual.stormsBetter} of 60 storms; within ${Math.max(1, Math.abs(S.voltarkVsUsual.morePeopleMin))} person in the rest`],
+      [med === 0 ? 'Same' : `${med > 0 ? '+' : '−'}${fmt(Math.abs(med))}`, med === 0 ? 'number of people evacuated as business as usual in the median storm' : `${med > 0 ? 'more' : 'fewer'} people evacuated than business as usual in the median storm`, `More in ${VU.stormsBetter} of 60 storms${worse ? `, fewer in ${worse} (at most ${fmt(Math.abs(Math.min(0, VU.morePeopleMin)))} fewer)` : ''}${VU.stormsEqual ? `, the same in ${VU.stormsEqual}` : ''}`],
       [pct(S.voltark.covMedian), 'median share of essential load powered', `9 storms in 10 above ${pct(S.voltark.covP10)}; gale night ${pct(S.voltark.galeMedian)}`],
     ];
     $('#robustfigs').innerHTML = items.map(([b, s, m]) => `<div class="fig"><b>${b}</b><span>${s}</span><small>${m}</small></div>`).join('');
@@ -449,7 +518,7 @@
       ],
       rings: [[24, A.fleet.find((f) => f.buses === 24).voltark.evac]],
     });
-    $('#leverbars').innerHTML = bars(A.levers.map((l) => [l.label, l.cov, `${pct(l.cov)} · ${pct(l.gale)}`, l.label === 'Case study' ? COL.voltark : '#c9b54a']), 1)
+    $('#leverbars').innerHTML = bars(A.levers.map((l) => [l.label, l.cov, `${pct(l.cov)} · ${pct(l.gale)}`, l.base || l.label === 'Case study' ? COL.voltark : '#c9b54a']), 1)
       + `<p class="note">Essential load powered over the whole blackout · on the gale night, case-study storm. Every option evacuates ${pct(Math.min(...A.levers.map((l) => l.evac)), 1)} or more.</p>`;
     const rows = [...A.sens].sort((a, b) => (Math.abs(b.covHi - b.covLo) + 3 * Math.abs(b.evacHi - b.evacLo)) - (Math.abs(a.covHi - a.covLo) + 3 * Math.abs(a.evacHi - a.evacLo)));
     const rng = (lo, hi, base, a, b, f) => {
@@ -490,7 +559,16 @@
     ].map(([b, s]) => `<div><b>${b}</b>${s}</div>`).join('');
   }
 
+  function renderLimits() {
+    const c = cityObj();
+    $('#limit-city').textContent = c
+      ? `${c.name} is built from OpenStreetMap and public terrain tiles. Streets are merged into junctions about ${c.sources && c.sources.cluster ? c.sources.cluster : 150} m apart; population is spread by street length; shelters, depots and sites marked "assumed" fill gaps in the map; shelter places are set to 130% of the people who need a bus. Ground heights come from radar, which reads tree tops and roofs, so floods here are if anything too small (see the ground height correction). The storms are scenarios, not forecasts or replays.`
+      : 'The case-study city, its 766,698 residents and the storms are synthetic, built to resemble a low-lying coastal city on the Bay of Bengal. Results show how the method behaves, not forecasts for a real place. Pick a real city at the top to run the same plan on real streets.';
+    const map = $('#map'); map.setAttribute('aria-label', `Map of ${c ? c.name : 'the simulated city'} during the storm`);
+  }
+
   function renderAll() {
+    renderCityInfo(); renderLimits();
     renderMarks(); renderFigs(); renderCompare(); renderRobust(); renderEquity(); renderGantt(); renderTrip();
     renderSankey(); renderFrontier(); renderTimeline(); renderLevers(); renderLoads(); renderCost();
     $('#blurb').textContent = V.STRATEGIES[strat].blurb;
@@ -535,13 +613,13 @@
   const zonePeople = () => runs.voltark.W.city.nodes.filter((n) => n.zone).reduce((a, n) => a + n.pop, 0);
   const TOUR = [
     { sel: '#top', t0: 0, t1: 0, s: 'voltark', x: () => `When a cyclone heads for a coastal city, two things go wrong at once. People without cars must be moved before the water rises. And after landfall the power goes out for days, at the very shelters where those people are waiting. VoltArk gives one electric bus fleet both jobs.` },
-    { sel: '#stage', t0: 9, t1: 16.5, s: 'voltark', x: () => `This simulated city has ${fmt(runs.voltark.W.city.nodes.reduce((a, n) => a + n.pop, 0))} residents. ${fmt(runs.voltark.kpi.needTotal)} people in the evacuation zone need a bus. Every road gets a flood clock: the time the forecast says the water will pass thirty centimetres. Orange roads close within two hours; red roads are under water.` },
-    { sel: '#stage', t0: 11, t1: 19, s: 'usual', x: () => { const u = runs.usual.kpi; return `Business as usual sends buses to the nearest crowd and avoids only water drivers can see. The coastal streets that flood first are reached too late: ${fmt(u.leftBehind)} people are left behind and ${u.busesStranded} ${u.busesStranded === 1 ? 'bus is' : 'buses are'} cut off with passengers aboard.`; } },
-    { sel: '#stage', t0: 3, t1: 18, s: 'voltark', x: () => { const v = runs.voltark.kpi; return `VoltArk serves first the stops whose clock runs out first, checks every route against the forecast, and boards wheelchair users and older people first. ${pct(v.evacuated / v.needTotal, 1)} get out, ${fmt(v.evacuated - runs.usual.kpi.evacuated)} more people, and no bus is caught by water.`; } },
+    { sel: '#stage', t0: 9, t1: 16.5, s: 'voltark', x: () => `${cityObj() ? `${cityObj().name}, built from OpenStreetMap, has` : 'This simulated city has'} ${fmt(runs.voltark.W.city.nodes.reduce((a, n) => a + n.pop, 0))} residents. ${fmt(runs.voltark.kpi.needTotal)} people in the evacuation zone need a bus. Every road gets a flood clock: the time the forecast says the water will pass thirty centimetres. Orange roads close within two hours; red roads are under water.` },
+    { sel: '#stage', t0: 11, t1: 19, s: 'usual', x: () => { const u = runs.usual.kpi; return `Business as usual sends buses to the nearest crowd and avoids only water drivers can see. ${fmt(u.leftBehind)} people are left behind${u.busesStranded ? `, and ${plural(u.busesStranded, 'bus is', 'buses are')} cut off with ${plural(u.trapped, 'person', 'people')} aboard` : ''}${u.stormBusH > 0.05 ? `. Buses are still driving when the gale arrives` : ''}.`; } },
+    { sel: '#stage', t0: 3, t1: 18, s: 'voltark', x: () => { const v = runs.voltark.kpi, vs = versus(v, runs.usual.kpi); return `VoltArk serves first the stops whose clock runs out first, checks every route against the forecast, and boards wheelchair users and older people first. ${pct(v.evacuated / v.needTotal, 1)} get out${vs.d > 0 && vs.big !== 'Same' ? `, ${fmt(vs.d)} more people` : vs.big === 'Same' ? ', as many as business as usual' : `, ${fmt(-vs.d)} fewer than business as usual`}, and no bus is caught by water${v.busesStranded ? ' except ' + plural(v.busesStranded, 'bus', 'buses') : ''}.`; } },
     { sel: '#stage', t0: 15.5, t1: 27, s: 'voltark', x: () => `Lives come first, so evacuation may use every kilowatt-hour it needs, and the buses reach the gale almost empty. So each shelter keeps one retired bus battery, charged from the grid before the storm, to carry it through the gale night, when no bus can move.` },
     { sel: '#stage', t0: 27, t1: 80, s: 'voltark', x: () => `When the wind drops, the buses become energy couriers. They recharge at the depots from rooftop solar and second-life banks, then park at whichever site is darkest. Essential loads come first. ${pct(runs.voltark.kpi.essCoverage)} of essential load stays powered through the blackout.` },
-    { sel: '#robust', t0: 80, t1: 80, s: 'voltark', x: () => (A ? `We ran sixty different storms. VoltArk never trapped a bus and never drove in the gale. Business as usual trapped buses in ${A.summary.usual.stormsWithTrapped} of them.` : 'We ran many storms.') },
-    { sel: '#equity', t0: 80, t1: 80, s: 'voltark', x: () => { const u = runs.usual.kpi.areas.coast, v = runs.voltark.kpi.areas.coast; return `It is fairer too. Business as usual leaves ${pct(u.left / u.need)} of the coastal settlements behind. VoltArk leaves ${pct(v.left / v.need, 1)}.`; } },
+    { sel: '#robust', t0: 80, t1: 80, s: 'voltark', x: () => (A ? `We ran sixty different storms. VoltArk trapped a bus in ${A.summary.voltark.stormsWithTrapped ? plural(A.summary.voltark.stormsWithTrapped, 'storm', 'storms') : 'none of them'} and drove in the gale in ${A.summary.voltark.stormsWithGaleDriving ? plural(A.summary.voltark.stormsWithGaleDriving, 'storm', 'storms') : 'none'}. Business as usual trapped buses in ${A.summary.usual.stormsWithTrapped} of them.` : 'Every run is a full simulation, so any storm can be checked the same way.') },
+    { sel: '#equity', t0: 80, t1: 80, s: 'voltark', x: () => { const u = runs.usual.kpi.areas.coast, v = runs.voltark.kpi.areas.coast; return u && v && u.need ? `Business as usual leaves ${pct(u.left / u.need)} of the coastal settlements behind. VoltArk leaves ${pct(v.left / v.need, 1)}.` : 'VoltArk empties first the stops whose streets flood first, and boards people who need help first.'; } },
     { sel: '#schedule', t0: 80, t1: 80, s: 'voltark', x: () => `Every decision becomes an instruction: a schedule for each bus, a trip sheet for each driver, and a text message telling each stop when its bus will come.` },
     { sel: '#electrical', t0: 80, t1: 80, s: 'voltark', x: () => `The hardware is simple: a forty kilowatt bidirectional unit, a weatherproof inlet and an interlocked changeover switch, so a bus can never back-feed the dead grid.` },
     { sel: '#cost', t0: 80, t1: 80, s: 'voltark', x: () => { const c = V.costModel(fullParams(), runs.voltark.W.sites.length); return `No new vehicles. The storm kit costs about ${fmt(c.stormOnly / zonePeople())} rupees per resident of the evacuation zone, once. One fleet, two jobs: evacuate first, then energize.`; } },
@@ -592,6 +670,53 @@
   }
   addEventListener('hashchange', fromHash);
 
+  // ---------- build any coastal city, live, from open data ----------
+  $('#buildBtn').addEventListener('click', () => {
+    const b = $('#builder'); b.hidden = !b.hidden;
+    $('#buildBtn').setAttribute('aria-expanded', String(!b.hidden));
+    if (!b.hidden) $('#bq').focus();
+  });
+  const blog = (msg, cls) => { const li = document.createElement('li'); li.textContent = msg; if (cls) li.className = cls; $('#blog').appendChild(li); li.scrollIntoView({ block: 'nearest' }); };
+  let building = false;
+  $('#bform').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = $('#bq').value.trim(); if (!q || building) return;
+    $('#bresults').innerHTML = '<p class="note">Searching OpenStreetMap…</p>';
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&q=${encodeURIComponent(q)}`, { headers: { 'Accept-Language': 'en' } });
+      if (!r.ok) throw new Error(`the place search answered ${r.status}`);
+      const list = (await r.json()).filter((x) => x.lat && x.lon);
+      if (!list.length) { $('#bresults').innerHTML = '<p class="note">No place found. Try the town name with its country.</p>'; return; }
+      $('#bresults').innerHTML = list.map((x, i) => `<button type="button" data-i="${i}">${esc(x.display_name.split(',').slice(0, 3).join(','))}<small>${esc(x.type || x.category || '')} · ${Number(x.lat).toFixed(3)}, ${Number(x.lon).toFixed(3)}</small></button>`).join('');
+      $('#bresults').onclick = (ev) => { const b = ev.target.closest('button[data-i]'); if (b) buildPlace(list[Number(b.dataset.i)]); };
+    } catch (err) { $('#bresults').innerHTML = `<p class="note">Search failed: ${esc(err.message)}</p>`; }
+  });
+  async function buildPlace(x) {
+    if (building) return;
+    building = true; $('#blog').innerHTML = ''; $('#bresults').innerHTML = '';
+    const lat = Number(x.lat), lon = Number(x.lon);
+    // a box around the place: its own extent, kept between 6 x 5 km and 12 x 10 km so the build stays quick
+    const bb = (x.boundingbox || []).map(Number);
+    const kmLat = 110.6, kmLon = 111.3 * Math.cos(lat * Math.PI / 180);
+    const wKm = Math.max(6, Math.min(12, bb.length === 4 ? (bb[3] - bb[2]) * kmLon : 10)), hKm = Math.max(5, Math.min(10, bb.length === 4 ? (bb[1] - bb[0]) * kmLat : 8));
+    const bbox = [lat - hKm / 2 / kmLat, lon - wKm / 2 / kmLon, lat + hKm / 2 / kmLat, lon + wKm / 2 / kmLon].map((v) => Math.round(v * 1e5) / 1e5);
+    const short = x.display_name.split(',')[0].trim();
+    const spec = { id: 'live-' + short.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30), name: x.display_name.split(',').slice(0, 2).join(',').trim(), short, bbox, sea: 'Sea', blurb: 'Built live from OpenStreetMap.' };
+    blog(`Box: ${wKm.toFixed(1)} × ${hKm.toFixed(1)} km around ${spec.name}.`);
+    try {
+      const t0 = performance.now();
+      const data = await AT.fetchAndBuild(spec, { progress: (m) => blog(m) });
+      if (data.sources.sea === 'none in this box') blog('No coastline in this box: the storm surge is off here; river flooding and rain still apply.', 'err');
+      (window.VOLTARK_CITIES = window.VOLTARK_CITIES || {})[spec.id] = data;
+      V.registerCity(AT.unpack(data));
+      blog(`Done in ${((performance.now() - t0) / 1000).toFixed(0)} s. Running the storm…`, 'ok');
+      await setCity(spec.id);
+      $('#stage').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+    } catch (err) {
+      blog(`Could not build this city: ${err.message}`, 'err');
+    } finally { building = false; }
+  }
+
   let rsz = 0;
   const ro = new ResizeObserver(() => {
     clearTimeout(rsz);
@@ -599,6 +724,7 @@
   });
   ro.observe(document.body);
   $('#blurb').textContent = V.STRATEGIES[strat].blurb;
-  compute(fromHash);
+  renderCityBar();
+  setCity(cityId, fromHash);
   requestAnimationFrame(loop);
 }
